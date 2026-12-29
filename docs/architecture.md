@@ -52,10 +52,21 @@ Member management and workspace deletion have permissions but no routes yet.
 - **Rounding** is half up, to the currency's decimals, after adding up. Net cash flow is income minus expenses as shown.
 - **Main currency:** changing it converts totals again and never rewrites recorded amounts.
 
+## Planning rules
+
+- **Budget remaining** = budget - spending, where spending is expenses minus refunds. A budget repeats every month until it is changed; earlier months keep their amount.
+- **Savings progress** = saved / target. Contributions only mark money as saved. They do not move it, so they are in no balance, income or expense. Savings cannot fall below zero.
+- **Bills never record money by themselves.** Someone confirms each payment, and the bill and its expense are then saved together. A date can also be marked as already recorded, or skipped.
+- Each due date can be handled once. Deleting the expense of a bill makes that date due again.
+- Monthly bills keep their original day: one due on the 31st falls on the last day of shorter months.
+- **Monthly cost** is an average: a yearly bill counts for one twelfth. It is not what is due this month.
+- **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. Email reminders come in phase 8.
+
 ### Changing records safely
 
-- Creating a transaction or transfer needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
+- Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
 - Edits and deletions name the `version` they started from. If the record has changed since, they get `409 VERSION_CONFLICT`.
+- Paying a bill locks the bill, then the account. Code that needs both locks keeps that order.
 - Writing an entry locks its accounts, so an account cannot be archived or deleted at the same moment.
 - Only an account with a zero balance and nothing pending can be archived. Its entries are then frozen until it is restored.
 - An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted.
@@ -71,7 +82,7 @@ Member management and workspace deletion have permissions but no routes yet.
 
 1. **Foundation: built**
 2. **Financial core: built**
-3. Planning
+3. **Planning: built**
 4. Assets and liabilities
 5. Business
 6. Spreadsheet

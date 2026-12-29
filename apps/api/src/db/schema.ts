@@ -224,6 +224,7 @@ export const accounts = pgTable(
     index('accounts_workspace_idx').on(t.workspaceId),
     // Lets transactions prove that their workspace and currency match the account.
     unique('accounts_identity').on(t.id, t.workspaceId, t.currency),
+    unique('accounts_workspace_identity').on(t.id, t.workspaceId),
     check('accounts_currency_format', sql`${t.currency} ~ '^[A-Z]{3}$'`),
   ],
 );
@@ -320,6 +321,7 @@ export const transactions = pgTable(
       .on(t.accountId, t.occurredOn)
       .where(sql`${t.deletedAt} is null`),
     index('transactions_category_idx').on(t.categoryId),
+    unique('transactions_identity').on(t.id, t.workspaceId),
     // At most one entry out and one entry in per transfer.
     uniqueIndex('transactions_transfer_out')
       .on(t.transferId)
@@ -366,4 +368,199 @@ export const idempotencyKeys = pgTable(
     primaryKey({ columns: [t.workspaceId, t.key] }),
     index('idempotency_keys_created_idx').on(t.createdAt),
   ],
+);
+
+export const billKindEnum = pgEnum('bill_kind', ['bill', 'subscription']);
+export const repeatUnitEnum = pgEnum('repeat_unit', ['once', 'week', 'month', 'year']);
+export const billPaymentStatusEnum = pgEnum('bill_payment_status', ['paid', 'skipped']);
+export const notificationTypeEnum = pgEnum('notification_type', [
+  'bill_due',
+  'bill_overdue',
+  'budget_near',
+  'budget_over',
+  'goal_reached',
+]);
+
+/** A row sets the amount from its month on, until a later row. Past months keep their budgets. */
+export const budgets = pgTable(
+  'budgets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    categoryId: uuid('category_id').notNull(),
+    /** First day of the month. */
+    startsOn: date('starts_on').notNull(),
+    /** Null ends the budget. */
+    amount: money('amount'),
+    currency: char('currency', { length: 3 }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'budgets_category_fk',
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [categories.id, categories.workspaceId],
+    }),
+    unique('budgets_month_key').on(t.workspaceId, t.categoryId, t.startsOn),
+    check('budgets_amount_positive', sql`${t.amount} > 0`),
+    check('budgets_first_of_month', sql`extract(day from ${t.startsOn}) = 1`),
+  ],
+);
+
+export const savingsGoals = pgTable(
+  'savings_goals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    target: money('target').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    targetDate: date('target_date'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: at('archived_at'),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    index('savings_goals_workspace_idx').on(t.workspaceId),
+    unique('savings_goals_identity').on(t.id, t.workspaceId),
+    check('savings_goals_target_positive', sql`${t.target} > 0`),
+  ],
+);
+
+/** Money set aside for a goal. It earmarks money and never moves an account balance. */
+export const goalContributions = pgTable(
+  'goal_contributions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    goalId: uuid('goal_id').notNull(),
+    /** Negative when money is taken back out. */
+    amount: money('amount').notNull(),
+    occurredOn: date('occurred_on').notNull(),
+    note: text('note'),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'goal_contributions_goal_fk',
+      columns: [t.goalId, t.workspaceId],
+      foreignColumns: [savingsGoals.id, savingsGoals.workspaceId],
+    }),
+    index('goal_contributions_goal_idx').on(t.goalId, t.occurredOn),
+    check('goal_contributions_not_zero', sql`${t.amount} <> 0`),
+  ],
+);
+
+/** Bills and subscriptions: expected payments. Money is recorded only when someone confirms one. */
+export const bills = pgTable(
+  'bills',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    kind: billKindEnum('kind').notNull(),
+    name: text('name').notNull(),
+    amount: money('amount').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    /** The usual account, offered when paying. */
+    accountId: uuid('account_id'),
+    categoryId: uuid('category_id'),
+    /** Due dates are counted from here. */
+    firstDue: date('first_due').notNull(),
+    unit: repeatUnitEnum('repeat_unit').notNull(),
+    every: smallint('repeat_every').notNull().default(1),
+    endsOn: date('ends_on'),
+    remindDays: smallint('remind_days').notNull().default(3),
+    notes: text('notes'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    stoppedAt: at('stopped_at'),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    index('bills_workspace_idx').on(t.workspaceId),
+    unique('bills_identity').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'bills_account_fk',
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [accounts.id, accounts.workspaceId],
+    }),
+    foreignKey({
+      name: 'bills_category_fk',
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [categories.id, categories.workspaceId],
+    }),
+    check('bills_amount_positive', sql`${t.amount} > 0`),
+    check(
+      'bills_repeat_range',
+      sql`${t.every} between 1 and 52 and ${t.remindDays} between 0 and 60`,
+    ),
+    check('bills_end_after_start', sql`${t.endsOn} >= ${t.firstDue}`),
+    check('bills_subscription_repeats', sql`${t.kind} <> 'subscription' or ${t.unit} <> 'once'`),
+  ],
+);
+
+/** A due date that was paid or skipped. At most one row per bill and date, so none is paid twice. */
+export const billPayments = pgTable(
+  'bill_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    billId: uuid('bill_id').notNull(),
+    dueDate: date('due_date').notNull(),
+    status: billPaymentStatusEnum('status').notNull(),
+    transactionId: uuid('transaction_id'),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'bill_payments_bill_fk',
+      columns: [t.billId, t.workspaceId],
+      foreignColumns: [bills.id, bills.workspaceId],
+    }),
+    foreignKey({
+      name: 'bill_payments_transaction_fk',
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transactions.id, transactions.workspaceId],
+    }),
+    unique('bill_payments_due_key').on(t.billId, t.dueDate),
+    uniqueIndex('bill_payments_transaction_key').on(t.transactionId),
+    check(
+      'bill_payments_skipped_without_money',
+      sql`${t.status} = 'paid' or ${t.transactionId} is null`,
+    ),
+  ],
+);
+
+export interface NotificationData {
+  name: string;
+  date: string | null;
+  amount: string | null;
+  currency: string | null;
+}
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: notificationTypeEnum('type').notNull(),
+    /** Names the event, so nobody hears about the same one twice. */
+    eventKey: text('event_key').notNull(),
+    data: jsonb('data').$type<NotificationData>().notNull(),
+    readAt: at('read_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('notifications_event_key').on(t.userId, t.workspaceId, t.eventKey)],
 );

@@ -1,0 +1,129 @@
+import { abs } from '@finora/finance';
+import type { Notification } from '@finora/shared';
+import { useQuery } from '@tanstack/react-query';
+import { CircleAlert, CircleCheck, Clock } from 'lucide-react';
+import { Link } from 'react-router';
+import { Button, EmptyState, LoadError, Loading, PageHeader } from '../components/ui';
+import { api } from '../lib/api';
+import { useAct } from '../lib/forms';
+import { formatDate, formatMoney } from '../lib/money';
+import { notificationsQuery, useWorkspace } from '../lib/records';
+import { cx } from '../lib/util';
+
+function describe({ type, data }: Notification, locale: string) {
+  const amount =
+    data.amount && data.currency ? formatMoney(abs(data.amount), data.currency, locale) : '';
+  const date = data.date ? formatDate(data.date, locale) : '';
+  switch (type) {
+    case 'bill_due':
+      return {
+        text: `${data.name} is due ${date}`,
+        detail: amount,
+        to: '/bills',
+        Icon: Clock,
+        icon: 'text-accent',
+      };
+    case 'bill_overdue':
+      return {
+        text: `${data.name} was due ${date}`,
+        detail: `${amount}, not paid yet`,
+        to: '/bills',
+        Icon: CircleAlert,
+        icon: 'text-danger',
+      };
+    case 'budget_near':
+      return {
+        text: `Your ${data.name} budget is almost used`,
+        detail: `${amount} left this month`,
+        to: '/budgets',
+        Icon: Clock,
+        icon: 'text-accent',
+      };
+    case 'budget_over':
+      return {
+        text: `You are over your ${data.name} budget`,
+        detail: `By ${amount}`,
+        to: '/budgets',
+        Icon: CircleAlert,
+        icon: 'text-danger',
+      };
+    case 'goal_reached':
+      return {
+        text: `You reached your goal: ${data.name}`,
+        detail: `${amount} saved`,
+        to: '/goals',
+        Icon: CircleCheck,
+        icon: 'text-positive',
+      };
+  }
+}
+
+export function NotificationsPage() {
+  const { workspace, settings, base } = useWorkspace();
+  const query = useQuery(notificationsQuery(workspace.id));
+  const { act, busy } = useAct();
+  const read = (ids?: string[]) =>
+    api(`${base}/notifications/read`, { method: 'POST', body: { ids } });
+  return (
+    <div className="max-w-3xl">
+      <PageHeader
+        title="Notifications"
+        action={
+          query.data &&
+          query.data.unread > 0 && (
+            <Button
+              variant="secondary"
+              busy={busy}
+              onClick={() => act(() => read(), 'All marked as read')}
+            >
+              Mark all as read
+            </Button>
+          )
+        }
+      />
+      {query.isPending ? (
+        <Loading label="Loading notifications" />
+      ) : query.isError ? (
+        <LoadError error={query.error} retry={query.refetch} />
+      ) : query.data.items.length === 0 ? (
+        <EmptyState
+          title="You are up to date"
+          text="Reminders about bills, budgets and goals appear here."
+        />
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {query.data.items.map((item) => {
+            const { text, detail, to, Icon, icon } = describe(item, settings.locale);
+            return (
+              <li key={item.id}>
+                <Link
+                  to={to}
+                  onClick={() => {
+                    // Marking as read must not hold up opening the page.
+                    if (!item.read)
+                      read([item.id]).then(
+                        () => query.refetch(),
+                        () => {},
+                      );
+                  }}
+                  className="flex min-h-16 items-start gap-3 py-3.5 hover:bg-sunken"
+                >
+                  <Icon size={22} aria-hidden className={cx('mt-0.5 shrink-0', icon)} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block break-words', !item.read && 'font-semibold')}>
+                      {text}
+                    </span>
+                    <span className="block text-sm text-muted">{detail}</span>
+                  </span>
+                  {!item.read && (
+                    <span className="mt-0.5 text-sm font-semibold text-accent">New</span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

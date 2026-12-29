@@ -1,8 +1,16 @@
-import { cashFlow, createConverter, monthsEnding, totalBalances } from '@finora/finance';
+import {
+  cashFlow,
+  createConverter,
+  firstDay,
+  lastDay,
+  monthsEnding,
+  totalBalances,
+} from '@finora/finance';
 import { dashboardSchema, monthSchema } from '@finora/shared';
-import { and, count, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import type { Queryable } from '../db/client';
 import { categories, transactions, workspaces } from '../db/schema';
 import { inWorkspace, ok } from '../lib/http';
 import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth';
@@ -11,6 +19,41 @@ import { listRates } from './exchange-rates';
 import { todayFor } from './ledger';
 
 const TREND_MONTHS = 6;
+
+/** Posted entries of a period, added up per day, currency, kind and category. */
+export const postedFlows = (db: Queryable, workspaceId: string, from: string, to: string) =>
+  db
+    .select({
+      date: transactions.occurredOn,
+      currency: transactions.currency,
+      kind: transactions.kind,
+      categoryId: transactions.categoryId,
+      amount: sql<string>`sum(${transactions.amount})`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.workspaceId, workspaceId),
+        isNull(transactions.deletedAt),
+        eq(transactions.status, 'posted'),
+        gte(transactions.occurredOn, from),
+        lte(transactions.occurredOn, to),
+      ),
+    )
+    .groupBy(
+      transactions.occurredOn,
+      transactions.currency,
+      transactions.kind,
+      transactions.categoryId,
+    );
+
+export async function baseCurrency(db: Queryable, workspaceId: string) {
+  const [row] = await db
+    .select({ currency: workspaces.baseCurrency })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  return row!.currency;
+}
 
 export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -35,38 +78,13 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
       const months = monthsEnding(month, TREND_MONTHS);
       const live = and(eq(transactions.workspaceId, workspaceId), isNull(transactions.deletedAt));
       // One snapshot, so balances and cash flow describe the same moment.
-      const [workspace, accounts, rates, groups, names, pending] = await db.transaction(
+      const [currency, accounts, rates, groups, names, pending] = await db.transaction(
         async (tx) =>
           [
-            (await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId)))[0]!,
+            await baseCurrency(tx, workspaceId),
             await listAccounts(tx, workspaceId),
             await listRates(tx, workspaceId),
-            await tx
-              .select({
-                date: transactions.occurredOn,
-                currency: transactions.currency,
-                kind: transactions.kind,
-                categoryId: transactions.categoryId,
-                amount: sql<string>`sum(${transactions.amount})`,
-              })
-              .from(transactions)
-              .where(
-                and(
-                  live,
-                  eq(transactions.status, 'posted'),
-                  gte(transactions.occurredOn, `${months[0]}-01`),
-                  lt(
-                    transactions.occurredOn,
-                    sql`(${`${month}-01`}::date + interval '1 month')::date`,
-                  ),
-                ),
-              )
-              .groupBy(
-                transactions.occurredOn,
-                transactions.currency,
-                transactions.kind,
-                transactions.categoryId,
-              ),
+            await postedFlows(tx, workspaceId, firstDay(months[0]!), lastDay(month)),
             new Map(
               (
                 await tx
@@ -84,7 +102,6 @@ export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
           ] as const,
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       );
-      const currency = workspace.baseCurrency;
       const convert = createConverter(rates, currency);
       const { held, owed, missing } = totalBalances(accounts, today, currency, convert);
       const flow = cashFlow(groups, months, currency, convert);

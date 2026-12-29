@@ -18,13 +18,18 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 | `transactions`          | Every entry, signed by its effect on the account | Foreign keys include workspace and currency; checks tie the sign to the kind |
 | `transfers`             | Links two transactions                           | At most one entry out and one in                                             |
 | `exchange_rates`        | Rates entered by hand                            | One per pair and day                                                         |
+| `budgets`               | Monthly amount per category                      | A row counts from its month until a later row; a null amount ends it         |
+| `savings_goals`         | What someone saves for                           | Soft deletion; `version`                                                     |
+| `goal_contributions`    | Money set aside or taken back                    | Signed; never moves an account balance                                       |
+| `bills`                 | Bills and subscriptions, told apart by `kind`    | Due dates are calculated from `first_due`, never stored                      |
+| `bill_payments`         | Due dates that were paid or skipped              | One per bill and date, and one per transaction                               |
+| `notifications`         | One person's messages                            | One per event; holds facts, not text                                         |
 | `idempotency_keys`      | Create requests already handled                  | Purged after a week                                                          |
 
 Every financial table has a required `workspace_id` and is only read through a checked membership. The foreign keys of `transactions` include the workspace, so the database itself refuses an entry that points at another workspace's account, category or transfer.
 
 Planned tables by phase:
 
-- **3:** budgets, savings_goals, bills, subscriptions, notifications
 - **4:** investments, investment_transactions, assets, valuations, liabilities, loans, loan_repayments
 - **5:** businesses, customers, suppliers, invoices, invoice_lines, payments
 - **6 and 7:** workbooks, sheets, cells, workbook_versions, reports, documents

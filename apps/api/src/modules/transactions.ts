@@ -9,10 +9,11 @@ import {
 } from '@finora/shared';
 import { and, asc, count, desc, eq, gte, ilike, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { z } from 'zod';
 import type { Queryable, Transaction } from '../db/client';
-import { accounts, categories, transactions } from '../db/schema';
+import { accounts, billPayments, categories, transactions } from '../db/schema';
 import { audit } from '../lib/audit';
 import { AppError, notFound } from '../lib/errors';
 import { created, inWorkspace, itemInWorkspace, noContent, ok, page } from '../lib/http';
@@ -22,6 +23,7 @@ import {
   checkCategory,
   checkDate,
   checkPrecision,
+  invalid,
   lockAccounts,
   outdated,
   todayFor,
@@ -105,6 +107,14 @@ async function lockEntry(tx: Transaction, workspaceId: string, id: string, versi
   return row;
 }
 
+async function billPaymentOf(tx: Transaction, transactionId: string) {
+  const [row] = await tx
+    .select({ id: billPayments.id })
+    .from(billPayments)
+    .where(eq(billPayments.transactionId, transactionId));
+  return row;
+}
+
 /** Applies every rule and returns the columns to store. */
 async function prepare(
   tx: Transaction,
@@ -129,6 +139,30 @@ async function prepare(
     amount: body.kind === 'expense' ? negate(amount) : amount,
     currency: account.currency,
   };
+}
+
+/** Records an entry inside the caller's database transaction. Used by bills as well. */
+export async function insertEntry(
+  tx: Transaction,
+  request: FastifyRequest,
+  today: string,
+  body: z.output<typeof createTransactionSchema>,
+) {
+  const { workspaceId, userId } = currentWorkspace(request);
+  const values = await prepare(tx, workspaceId, today, body);
+  const [row] = await tx
+    .insert(transactions)
+    .values({ ...values, workspaceId, createdBy: userId })
+    .returning({ id: transactions.id });
+  await audit(tx, request, {
+    userId,
+    workspaceId,
+    action: 'transaction.created',
+    entityType: 'transaction',
+    entityId: row!.id,
+    metadata: body,
+  });
+  return row!.id;
 }
 
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -224,22 +258,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
       const { workspaceId, userId } = currentWorkspace(request);
       const today = await todayFor(db, userId);
       const id = await db.transaction((tx) =>
-        once(tx, request, workspaceId, async () => {
-          const values = await prepare(tx, workspaceId, today, request.body);
-          const [row] = await tx
-            .insert(transactions)
-            .values({ ...values, workspaceId, createdBy: userId })
-            .returning({ id: transactions.id });
-          await audit(tx, request, {
-            userId,
-            workspaceId,
-            action: 'transaction.created',
-            entityType: 'transaction',
-            entityId: row!.id,
-            metadata: request.body,
-          });
-          return row!.id;
-        }),
+        once(tx, request, workspaceId, () => insertEntry(tx, request, today, request.body)),
       );
       return reply.code(201).send({ data: await getOne(db, workspaceId, id) });
     },
@@ -264,6 +283,9 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
       const today = await todayFor(db, userId);
       await db.transaction(async (tx) => {
         const before = await lockEntry(tx, workspaceId, id, version);
+        if (body.kind !== 'expense' && (await billPaymentOf(tx, id))) {
+          throw invalid('kind', 'This entry pays a bill, so it has to stay an expense');
+        }
         const values = await prepare(tx, workspaceId, today, body, before);
         await tx
           .update(transactions)
@@ -308,6 +330,8 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
           .update(transactions)
           .set({ deletedAt: new Date(), version: row.version + 1 })
           .where(eq(transactions.id, id));
+        // The bill it paid is due again.
+        await tx.delete(billPayments).where(eq(billPayments.transactionId, id));
         await audit(tx, request, {
           userId,
           workspaceId,

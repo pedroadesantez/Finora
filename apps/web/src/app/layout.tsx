@@ -1,11 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, House, LogOut, Menu, Settings, Wallet, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Bell,
+  CalendarDays,
+  ChartPie,
+  House,
+  LogOut,
+  Menu,
+  PiggyBank,
+  ReceiptText,
+  Settings,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { useToast } from '../components/toast';
 import { Button, Loading, Logo, Notice } from '../components/ui';
 import { api, ApiError } from '../lib/api';
+import { notificationsQuery, useWorkspace } from '../lib/records';
 import { sessionQuery, useAccount } from '../lib/session';
 import { cx } from '../lib/util';
 
@@ -14,8 +28,25 @@ const navigation = [
   { to: '/', label: 'Home', Icon: House, end: true },
   { to: '/transactions', label: 'Transactions', Icon: ArrowLeftRight, end: false },
   { to: '/accounts', label: 'Accounts', Icon: Wallet, end: false },
+  { to: '/budgets', label: 'Budgets', Icon: ChartPie, end: false },
+  { to: '/goals', label: 'Goals', Icon: PiggyBank, end: false },
+  { to: '/bills', label: 'Bills', Icon: ReceiptText, end: false },
+  { to: '/calendar', label: 'Calendar', Icon: CalendarDays, end: false },
+  { to: '/notifications', label: 'Notifications', Icon: Bell, end: false },
   { to: '/settings', label: 'Settings', Icon: Settings, end: false },
 ];
+
+function UnreadCount() {
+  const { workspace } = useWorkspace();
+  const unread = useQuery(notificationsQuery(workspace.id)).data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="ml-auto min-w-6 rounded-full bg-accent px-1.5 text-center text-sm font-semibold text-on-accent">
+      {unread > 99 ? '99+' : unread}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAccount();
@@ -32,7 +63,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     },
   });
   return (
-    <div className="flex h-full flex-col gap-8 p-4">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
       <div className="px-2 pt-2">
         <Logo />
       </div>
@@ -52,6 +83,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon size={20} aria-hidden />
             {label}
+            {to === '/notifications' && <UnreadCount />}
           </NavLink>
         ))}
       </nav>
@@ -97,6 +129,14 @@ function Shell() {
       </aside>
       <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden">
         <Logo />
+        <NavLink
+          to="/notifications"
+          className="ml-auto flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2"
+        >
+          <Bell aria-hidden />
+          <span className="sr-only">Notifications</span>
+          <UnreadCount />
+        </NavLink>
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger
             aria-label="Open menu"

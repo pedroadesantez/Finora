@@ -12,6 +12,11 @@ import {
 } from '../features/auth';
 import { AccountsPage } from '../features/accounts';
 import { CategoriesPage, ExchangeRatesPage } from '../features/lists';
+import { BillsPage } from '../features/bills';
+import { BudgetsPage } from '../features/budgets';
+import { CalendarPage } from '../features/calendar';
+import { GoalsPage } from '../features/goals';
+import { NotificationsPage } from '../features/notifications';
 import { HomePage } from '../features/home';
 import { TransactionsPage } from '../features/transactions';
 import {
@@ -86,6 +91,11 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'accounts', element: <AccountsPage /> },
+          { path: 'budgets', element: <BudgetsPage /> },
+          { path: 'goals', element: <GoalsPage /> },
+          { path: 'bills', element: <BillsPage /> },
+          { path: 'calendar', element: <CalendarPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
           {
             path: 'settings',
             element: <SettingsLayout />,

@@ -1,15 +1,15 @@
-import { isZero, monthsEnding, todayIn } from '@finora/finance';
+import { isZero, lastDay, monthsEnding, nextMonth, todayIn } from '@finora/finance';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { CashFlowChart, SpendingBars } from '../components/charts';
-import { LoadError, Loading, Notice } from '../components/ui';
+import { LoadError, Loading, MonthNav, Notice } from '../components/ui';
 import { formatMoney, formatMonth } from '../lib/money';
 import { accountsQuery, dashboardQuery, transactionsQuery, useWorkspace } from '../lib/records';
 import { useAccount } from '../lib/session';
 import { countryOptions, currencyOptions, cx } from '../lib/util';
 import { AddAccount } from './accounts';
+import { ComingUp } from './bills';
 import { TransactionList } from './transaction-list';
 import { AddEntry } from './transactions';
 
@@ -96,10 +96,7 @@ function Overview() {
   if (query.isError) return <LoadError error={query.error} retry={query.refetch} />;
   const { data } = query;
   const money = (amount: string) => formatMoney(amount, data.currency, locale);
-  const step = (by: -1 | 1) => setMonth(by < 0 ? monthsEnding(month, 2)[0]! : monthsAfter(month));
   const quiet = data.trend.every((m) => isZero(m.income) && isZero(m.expenses));
-  const arrow =
-    'grid size-11 place-items-center rounded-lg border border-control hover:bg-sunken disabled:opacity-40';
 
   return (
     <div className="max-w-6xl">
@@ -133,35 +130,17 @@ function Overview() {
         </p>
       )}
 
+      <ComingUp />
+
       <section
         aria-busy={query.isPlaceholderData}
         className={cx('mt-10 border-t border-line pt-8', query.isPlaceholderData && 'opacity-60')}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 aria-live="polite" className="text-xl font-semibold">
-            {formatMonth(data.month, locale)}
-          </h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-label="Previous month"
-              className={arrow}
-              disabled={month <= '1970-06'}
-              onClick={() => step(-1)}
-            >
-              <ChevronLeft size={20} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Next month"
-              className={arrow}
-              disabled={month >= current}
-              onClick={() => step(1)}
-            >
-              <ChevronRight size={20} aria-hidden />
-            </button>
-          </div>
-        </div>
+        <MonthNav
+          title={formatMonth(data.month, locale)}
+          previous={month > '1970-06' ? () => setMonth(monthsEnding(month, 2)[0]!) : undefined}
+          next={month < current ? () => setMonth(nextMonth(month)) : undefined}
+        />
         <dl className="mt-5 flex flex-wrap gap-x-14 gap-y-4">
           <Figure label="Income" value={money(data.flow.income)} />
           <Figure label="Expenses" value={money(data.flow.expenses)} />
@@ -212,15 +191,6 @@ function Overview() {
     </div>
   );
 }
-
-const monthsAfter = (month: string) => {
-  const [year, number] = month.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 7);
-};
-const lastDay = (month: string) => {
-  const [year, number] = month.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
-};
 
 export function HomePage() {
   const { workspace } = useWorkspace();

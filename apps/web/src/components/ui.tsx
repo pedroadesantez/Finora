@@ -1,4 +1,13 @@
-import { CircleAlert, CircleCheck, Eye, EyeOff, Info, X } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  X,
+} from 'lucide-react';
 import { AlertDialog, Dialog } from 'radix-ui';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { cx } from '../lib/util';
@@ -354,6 +363,77 @@ export function PageHeader({ title, action }: { title: string; action?: ReactNod
       <title>{`${title} · Finora`}</title>
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {action}
+    </div>
+  );
+}
+
+/** Steps through months. The title is announced when it changes. */
+export function MonthNav({
+  title,
+  previous,
+  next,
+}: {
+  title: string;
+  /** Left out at the first or last month allowed. */
+  previous?: () => void;
+  next?: () => void;
+}) {
+  const arrow =
+    'grid size-11 place-items-center rounded-lg border border-control hover:bg-sunken disabled:opacity-40';
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 aria-live="polite" className="text-xl font-semibold">
+        {title}
+      </h2>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          aria-label="Previous month"
+          className={arrow}
+          disabled={!previous}
+          onClick={previous}
+        >
+          <ChevronLeft size={20} aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label="Next month"
+          className={arrow}
+          disabled={!next}
+          onClick={next}
+        >
+          <ChevronRight size={20} aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const meterFill = { normal: 'bg-accent', warning: 'bg-chart-out', danger: 'bg-danger' };
+/** How much of a whole is used. The text beside it always says the same in words. */
+export function Meter({
+  value,
+  label,
+  tone = 'normal',
+}: {
+  value: number;
+  label: string;
+  tone?: keyof typeof meterFill;
+}) {
+  const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      className="h-2.5 overflow-hidden rounded-full bg-line"
+    >
+      <div
+        className={cx('h-full rounded-full', meterFill[tone])}
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 }

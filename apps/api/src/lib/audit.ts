@@ -13,7 +13,10 @@ interface Entry {
     | 'category'
     | 'transaction'
     | 'transfer'
-    | 'exchange_rate';
+    | 'exchange_rate'
+    | 'budget'
+    | 'goal'
+    | 'bill';
   entityId?: string;
   workspaceId?: string;
   /** Names of changed fields and similar context. Never put secrets here. */

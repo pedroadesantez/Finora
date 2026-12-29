@@ -21,7 +21,7 @@ export async function once(
   create: () => Promise<string>,
 ) {
   const key = request.headers['idempotency-key'] as string;
-  const requestHash = sha256(`${request.routeOptions.url}:${JSON.stringify(request.body)}`);
+  const requestHash = sha256(`${request.url}:${JSON.stringify(request.body)}`);
   const mine = and(eq(idempotencyKeys.workspaceId, workspaceId), eq(idempotencyKeys.key, key));
   const inserted = await tx
     .insert(idempotencyKeys)

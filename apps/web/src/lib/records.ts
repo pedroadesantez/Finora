@@ -1,9 +1,16 @@
 import {
   can,
   type Account,
+  type BillOverview,
+  type BillPayment,
+  type BudgetOverview,
+  type Calendar,
   type Category,
   type Dashboard,
+  type Contribution,
   type ExchangeRate,
+  type Goal,
+  type NotificationList,
   type Transaction,
   type Transfer,
 } from '@finora/shared';
@@ -50,6 +57,32 @@ export const dashboardQuery = (id: string, month: string) =>
   queryOptions({
     queryKey: ['records', id, 'dashboard', month],
     queryFn: () => api<Dashboard>(`/workspaces/${id}/dashboard?month=${month}`),
+    placeholderData: keepPreviousData,
+  });
+
+const one = <T>(id: string, ...path: string[]) =>
+  queryOptions({
+    queryKey: ['records', id, ...path],
+    queryFn: () => api<T>(`/workspaces/${id}/${path.join('/')}`),
+  });
+export const goalsQuery = (id: string) => list<Goal>(id, 'goals');
+export const contributionsQuery = (id: string, goalId: string) =>
+  one<Contribution[]>(id, 'goals', goalId, 'contributions');
+export const billsQuery = (id: string) => one<BillOverview>(id, 'bills');
+export const billPaymentsQuery = (id: string, billId: string) =>
+  one<BillPayment[]>(id, 'bills', billId, 'payments');
+export const notificationsQuery = (id: string) =>
+  queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });
+export const budgetsQuery = (id: string, month: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'budgets', month],
+    queryFn: () => api<BudgetOverview>(`/workspaces/${id}/budgets?month=${month}`),
+    placeholderData: keepPreviousData,
+  });
+export const calendarQuery = (id: string, month: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'calendar', month],
+    queryFn: () => api<Calendar>(`/workspaces/${id}/calendar?month=${month}`),
     placeholderData: keepPreviousData,
   });
 

@@ -11,7 +11,7 @@ import { and, eq, isNull, min, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Queryable, Transaction } from '../db/client';
-import { accounts, accountTypes, transactions } from '../db/schema';
+import { accounts, accountTypes, bills, transactions } from '../db/schema';
 import { audit } from '../lib/audit';
 import { AppError, notFound } from '../lib/errors';
 import { created, inWorkspace, itemInWorkspace, noContent, ok } from '../lib/http';
@@ -64,6 +64,13 @@ export async function listAccounts(
     version: account.version,
   }));
 }
+
+/**
+ * Bills stop suggesting an account that can no longer be used. Comes before the account's own lock,
+ * because paying a bill also locks the bill first. A refused change rolls this back.
+ */
+const forgetInBills = (tx: Transaction, accountId: string) =>
+  tx.update(bills).set({ accountId: null }).where(eq(bills.accountId, accountId));
 
 /** Takes the exclusive lock that waits for entries being recorded on this account. */
 async function lockForChange(tx: Transaction, workspaceId: string, id: string, version: number) {
@@ -178,6 +185,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const { version, archived, ...changes } = request.body;
       const today = await todayFor(db, userId);
       await db.transaction(async (tx) => {
+        if (archived) await forgetInBills(tx, id);
         const row = await lockForChange(tx, workspaceId, id, version);
         if (changes.openingBalance !== undefined && row.archivedAt && archived !== false) {
           throw new AppError(409, 'ACCOUNT_ARCHIVED', `Restore the account “${row.name}” first.`);
@@ -259,6 +267,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const { workspaceId, userId } = currentWorkspace(request);
       const { id } = request.params;
       await db.transaction(async (tx) => {
+        await forgetInBills(tx, id);
         await lockForChange(tx, workspaceId, id, request.query.version);
         const [used] = await tx
           .select({ id: transactions.id })

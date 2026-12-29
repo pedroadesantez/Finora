@@ -1,47 +1,22 @@
-import type { Locator, Page } from '@playwright/test';
-import { createUser, expect, inspect, PASSWORD, signIn, test } from './helpers';
+import type { Page } from '@playwright/test';
+import {
+  accountRow,
+  addAccount,
+  createUser,
+  day,
+  drawer,
+  expect,
+  fillEntry,
+  inspect,
+  PASSWORD,
+  row,
+  save,
+  signIn,
+  test,
+} from './helpers';
 
-const drawer = (page: Page) => page.getByRole('dialog');
-const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
-const accountRow = (page: Page, name: string) =>
-  page.getByRole('listitem').filter({ hasText: name });
-/** The local calendar day in Lisbon, the time zone of the test user. */
-const day = (offset = 0) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(
-    Date.now() + offset * 86_400_000,
-  );
-
-async function addAccount(
-  page: Page,
-  values: { name: string; type?: string; currency?: string; opening: string; from?: string },
-) {
-  await page.goto('/accounts');
-  await page.getByRole('button', { name: 'Add account' }).click();
-  const form = drawer(page);
-  await form.getByLabel('Account name').fill(values.name);
-  if (values.type) await form.getByLabel('Type').selectOption(values.type);
-  if (values.currency) await form.getByLabel('Currency').selectOption(values.currency);
-  await form.getByLabel(/Opening balance|Amount owed/).fill(values.opening);
-  await form.getByLabel('Balance as of').fill(values.from ?? day(-60));
-  await form.getByRole('button', { name: 'Add account' }).click();
-  await expect(accountRow(page, values.name)).toBeVisible();
-}
-
-async function fillEntry(form: Locator, values: Record<string, string>) {
-  for (const [label, value] of Object.entries(values)) {
-    const field = form.getByLabel(label);
-    if ((await field.evaluate((node) => node.tagName)) === 'SELECT')
-      await field.selectOption({ label: value });
-    else await field.fill(value);
-  }
-}
 const chooseKind = (page: Page, kind: string) =>
   drawer(page).getByText(kind, { exact: true }).click();
-
-async function save(page: Page) {
-  await drawer(page).getByRole('button', { name: /^Save/ }).click();
-  await expect(drawer(page)).toHaveCount(0);
-}
 
 test('accounts, spending, refunds, transfers and the overview agree', async ({ page, request }) => {
   await page.goto('/');

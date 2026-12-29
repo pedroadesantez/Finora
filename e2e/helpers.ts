@@ -1,5 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +32,10 @@ export async function emailedLink(email: string, path: string) {
   let link: string | undefined;
   await expect
     .poll(() => {
-      for (const file of readdirSync(OUTBOX).sort().reverse()) {
+      for (const file of readdirSync(OUTBOX)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .reverse()) {
         const message = JSON.parse(readFileSync(join(OUTBOX, file), 'utf8'));
         if (message.to !== email) continue;
         link = message.text.match(new RegExp(`https?://\\S+${path}#\\S+`))?.[0];
@@ -71,8 +80,48 @@ export async function inspect(page: Page, name: string) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflow, `${name} scrolls sideways`).toBe(0);
+  // Soft, so one run reports the problems of every page.
+  expect.soft(overflow, `${name} scrolls sideways`).toBe(0);
   const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => `${name}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
+  expect.soft(violations.map((v) => `${name}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
   await page.screenshot({ path: `test-results/screens/${name}.png` });
+}
+
+export const drawer = (page: Page) => page.getByRole('dialog');
+export const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
+export const accountRow = (page: Page, name: string) =>
+  page.getByRole('listitem').filter({ hasText: name });
+/** The local calendar day in Lisbon, the time zone of the test user. */
+export const day = (offset = 0) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(
+    Date.now() + offset * 86_400_000,
+  );
+
+export async function addAccount(
+  page: Page,
+  values: { name: string; type?: string; currency?: string; opening: string; from?: string },
+) {
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const form = drawer(page);
+  await form.getByLabel('Account name').fill(values.name);
+  if (values.type) await form.getByLabel('Type').selectOption(values.type);
+  if (values.currency) await form.getByLabel('Currency').selectOption(values.currency);
+  await form.getByLabel(/Opening balance|Amount owed/).fill(values.opening);
+  await form.getByLabel('Balance as of').fill(values.from ?? day(-60));
+  await form.getByRole('button', { name: 'Add account' }).click();
+  await expect(accountRow(page, values.name)).toBeVisible();
+}
+
+export async function fillEntry(form: Locator, values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) {
+    const field = form.getByLabel(label);
+    if ((await field.evaluate((node) => node.tagName)) === 'SELECT')
+      await field.selectOption({ label: value });
+    else await field.fill(value);
+  }
+}
+export async function save(page: Page) {
+  await drawer(page).getByRole('button', { name: /^Save/ }).click();
+  await expect(drawer(page)).toHaveCount(0);
 }

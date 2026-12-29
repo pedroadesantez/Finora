@@ -14,29 +14,43 @@ beforeAll(async () => {
   const address = new URL(process.env.TEST_DATABASE_URL!);
   address.pathname = `/${name}`;
   url = address.href;
-  // A copy that knows only the first migration, as an installation from phase 1 does.
   folder = await mkdtemp(join(tmpdir(), 'finora-migrations-'));
-  await cp(migrationsFolder, folder, { recursive: true });
-  const file = join(folder, 'meta/_journal.json');
-  const journal = JSON.parse(await readFile(file, 'utf8'));
-  journal.entries = journal.entries.slice(0, 1);
-  await writeFile(file, JSON.stringify(journal));
 });
 afterAll(async () => {
   await adminQuery(`drop database if exists ${name} with (force)`);
   await rm(folder, { recursive: true });
 });
 
-it('upgrades a phase 1 database, keeps its people and gives them categories', async () => {
+/** Migrates with only the first migrations, as an older installation has. */
+async function migrateTo(count: number) {
+  await cp(migrationsFolder, folder, { recursive: true });
+  const file = join(folder, 'meta/_journal.json');
+  const journal = JSON.parse(await readFile(file, 'utf8'));
+  journal.entries = journal.entries.slice(0, count);
+  await writeFile(file, JSON.stringify(journal));
   await runMigrations(url, folder);
+}
+
+it('upgrades from every earlier phase and keeps the records', async () => {
+  await migrateTo(1);
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
     await client.query(`with u as (
       insert into users (email, password_hash, display_name) values ('a@example.com', 'x', 'Ana') returning id
     ) insert into workspaces (name, kind, base_currency, created_by) select 'Personal', 'personal', 'EUR', id from u`);
+    await migrateTo(2);
+    await client.query(`with a as (
+      insert into accounts (workspace_id, name, type_code, currency, opening_balance, opening_date)
+      select id, 'Daily', 'checking', 'EUR', 100, '2026-01-01' from workspaces returning id, workspace_id
+    ) insert into transactions (workspace_id, account_id, currency, kind, status, amount, occurred_on, description)
+      select workspace_id, id, 'EUR', 'expense', 'posted', -40, '2026-01-02', 'Market' from a`);
     await runMigrations(url, migrationsFolder);
     await runMigrations(url, migrationsFolder);
+    const entries = await client.query(
+      `select a.name, t.description, t.amount from transactions t join accounts a on a.id = t.account_id`,
+    );
+    expect(entries.rows).toEqual([{ name: 'Daily', description: 'Market', amount: '-40.0000' }]);
     const { rows } = await client.query(
       `select u.email, w.name, count(c.id)::int as categories from users u
        join workspaces w on w.created_by = u.id join categories c on c.workspace_id = w.id group by 1, 2`,

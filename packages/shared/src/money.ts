@@ -35,9 +35,9 @@ export const DEFAULT_CATEGORIES = {
   income: ['Salary', 'Self-employment', 'Interest', 'Gifts'],
 } as const;
 
-const name = (max = 80) =>
+export const nameSchema = (max = 80) =>
   z.string().trim().min(1, 'Enter a name').max(max, `Use at most ${max} characters`);
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z.string().trim().max(max, `Use at most ${max} characters`).nullable();
 /** Decimal text, never a JSON number: numbers would pass through floating point. */
 const decimal = z
@@ -53,10 +53,10 @@ export const dateSchema = z.iso
 export const monthSchema = z
   .string()
   .regex(/^(19[7-9]\d|20\d\d)-(0[1-9]|1[0-2])$/, 'Choose a month');
-const version = z.number().int().positive();
+export const versionSchema = z.number().int().positive();
 
 export const createAccountSchema = z.object({
-  name: name(),
+  name: nameSchema(),
   type: z.enum(typeCodes),
   currency: currencySchema,
   institution: optionalText(80).default(null),
@@ -69,7 +69,7 @@ export const updateAccountSchema = createAccountSchema
   .pick({ name: true, institution: true, openingBalance: true, openingDate: true })
   .extend({ archived: z.boolean() })
   .partial()
-  .extend({ version });
+  .extend({ version: versionSchema });
 export const accountSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -88,9 +88,12 @@ export const accountSchema = z.object({
   version: z.number(),
 });
 
-export const createCategorySchema = z.object({ name: name(60), kind: z.enum(CATEGORY_KINDS) });
+export const createCategorySchema = z.object({
+  name: nameSchema(60),
+  kind: z.enum(CATEGORY_KINDS),
+});
 export const updateCategorySchema = z
-  .object({ name: name(60), archived: z.boolean() })
+  .object({ name: nameSchema(60), archived: z.boolean() })
   .partial()
   .refine((v) => v.name !== undefined || v.archived !== undefined, 'Provide at least one field');
 export const categorySchema = z.object({
@@ -104,7 +107,7 @@ export const categorySchema = z.object({
 const entryFields = {
   date: dateSchema,
   status: z.enum(STATUSES).default('posted'),
-  description: name(140),
+  description: nameSchema(140),
   notes: optionalText(1000).default(null),
 };
 export const createTransactionSchema = z.object({
@@ -115,7 +118,7 @@ export const createTransactionSchema = z.object({
   /** Always positive; the kind decides the direction. */
   amount: positiveAmountSchema,
 });
-export const updateTransactionSchema = createTransactionSchema.extend({ version });
+export const updateTransactionSchema = createTransactionSchema.extend({ version: versionSchema });
 
 export const createTransferSchema = z.object({
   ...entryFields,
@@ -126,7 +129,7 @@ export const createTransferSchema = z.object({
   /** What arrives, in the second account's currency. Needed only when the currencies differ. */
   receivedAmount: positiveAmountSchema.nullable().default(null),
 });
-export const updateTransferSchema = createTransferSchema.extend({ version });
+export const updateTransferSchema = createTransferSchema.extend({ version: versionSchema });
 export const versionQuerySchema = z.object({ version: z.coerce.number().int().positive() });
 
 export const transactionSchema = z.object({
