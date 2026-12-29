@@ -1,5 +1,5 @@
 import { ratio } from '@finora/finance';
-import type { Dashboard } from '@finora/shared';
+import type { Dashboard, NetWorth } from '@finora/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { formatCompact, formatMoney, formatMonth } from '../lib/money';
@@ -9,6 +9,30 @@ function niceStep(range: number) {
   const rough = range / 4 || 1;
   const power = 10 ** Math.floor(Math.log10(rough));
   return ([1, 2, 5, 10].find((n) => n * power >= rough) ?? 10) * power;
+}
+
+/** Gridlines at round numbers around everything between low and high. */
+function scale(low: number, high: number) {
+  const step = niceStep(high - low || 100);
+  const bottom = Math.floor(low / step) * step;
+  const top = Math.max(Math.ceil(high / step) * step, bottom + step);
+  const ticks = Array.from(
+    { length: Math.round((top - bottom) / step) + 1 },
+    (_, i) => bottom + i * step,
+  );
+  return { top, bottom, ticks };
+}
+
+/** The width available to a chart, following its container. */
+function useWidth() {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+  return { box, width };
 }
 
 /** A bar with rounded corners at its value end and a square foot on the baseline. */
@@ -33,23 +57,11 @@ export function CashFlowChart({
   currency: string;
   locale: string;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const { box, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
-    observer.observe(box.current!);
-    return () => observer.disconnect();
-  }, []);
   const values = trend.flatMap((m) => [Number(m.income), Number(m.expenses)]);
   const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
-  const step = niceStep(high - low || 100);
-  const bottom = Math.floor(low / step) * step;
-  const top = Math.max(Math.ceil(high / step) * step, step);
-  const ticks = Array.from(
-    { length: Math.round((top - bottom) / step) + 1 },
-    (_, i) => bottom + i * step,
-  );
+  const { top, bottom, ticks } = scale(low, high);
   const area = { left: 52, right: 4, top: 10, height: 200 };
   const y = (value: number) => area.top + ((top - value) / (top - bottom)) * area.height;
   const band = Math.max(0, (width - area.left - area.right) / trend.length);
@@ -218,5 +230,168 @@ export function SpendingBars({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Net worth at the end of each month. One line, so it needs no legend. */
+export function NetWorthChart({
+  history,
+  currency,
+  locale,
+}: {
+  history: NetWorth['history'];
+  currency: string;
+  locale: string;
+}) {
+  const { box, width } = useWidth();
+  const [active, setActive] = useState<number | null>(null);
+  const values = history.map((m) => Number(m.net));
+  const { top, bottom, ticks } = scale(Math.min(0, ...values), Math.max(0, ...values));
+  const area = { left: 52, right: 4, top: 10, height: 200 };
+  const y = (value: number) => area.top + ((top - value) / (top - bottom)) * area.height;
+  const band = Math.max(0, (width - area.left - area.right) / history.length);
+  const x = (i: number) => area.left + band * (i + 0.5);
+  const money = (amount: string) => formatMoney(amount, currency, locale);
+  const shown = active === null ? null : history[active];
+  // On a narrow screen only every third month fits, counted back from the last.
+  const every = band < 34 ? 3 : 1;
+  const columns = [
+    ['owned', 'You own'],
+    ['owed', 'You owe'],
+    ['net', 'Net worth'],
+  ] as const;
+
+  return (
+    <div>
+      <div ref={box} className="relative h-60" onPointerLeave={() => setActive(null)}>
+        {width > 0 && (
+          <svg width={width} height={240} aria-hidden className="block text-muted">
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line
+                  x1={area.left}
+                  x2={width - area.right}
+                  y1={y(tick)}
+                  y2={y(tick)}
+                  className={tick === 0 ? 'stroke-control' : 'stroke-line'}
+                />
+                <text
+                  x={area.left - 8}
+                  y={y(tick) + 4}
+                  textAnchor="end"
+                  className="fill-current text-[13px] tabular-nums"
+                >
+                  {formatCompact(tick, locale)}
+                </text>
+              </g>
+            ))}
+            {active !== null && (
+              <line
+                x1={x(active)}
+                x2={x(active)}
+                y1={area.top}
+                y2={area.top + area.height}
+                className="stroke-control"
+              />
+            )}
+            <polyline
+              points={values.map((value, i) => `${x(i)},${y(value)}`).join(' ')}
+              className="fill-none stroke-chart-in"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {values.map((value, i) => (
+              <g
+                key={history[i]!.month}
+                onPointerEnter={() => setActive(i)}
+                onPointerDown={() => setActive(i)}
+              >
+                <rect
+                  x={x(i) - band / 2}
+                  y={0}
+                  width={band}
+                  height={240}
+                  className="fill-transparent"
+                />
+                {(i === active || i === values.length - 1) && (
+                  <circle
+                    cx={x(i)}
+                    cy={y(value)}
+                    r={5}
+                    strokeWidth={2}
+                    className="fill-chart-in stroke-canvas"
+                  />
+                )}
+                {(values.length - 1 - i) % every === 0 && (
+                  <text x={x(i)} y={232} textAnchor="middle" className="fill-current text-[13px]">
+                    {formatMonth(history[i]!.month, locale, 'short')}
+                  </text>
+                )}
+              </g>
+            ))}
+          </svg>
+        )}
+        {shown && (
+          <div
+            className="pointer-events-none absolute top-0 z-10 w-52 rounded-lg border border-line bg-surface p-3 text-sm shadow-lg"
+            style={{
+              // Beside the point rather than over it.
+              left:
+                x(active!) > width / 2
+                  ? Math.max(0, x(active!) - 220)
+                  : Math.min(width - 208, x(active!) + 12),
+            }}
+          >
+            <p className="mb-1 font-semibold">{formatMonth(shown.month, locale)}</p>
+            {columns.map(([key, label]) => (
+              <p key={key} className="flex justify-between gap-2 tabular-nums">
+                <span className="text-muted">{label}</span>
+                {money(shown[key])}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+      <details className="mt-3">
+        <summary className="w-fit cursor-pointer font-medium text-accent">Show as a table</summary>
+        <div
+          className="mt-2 overflow-x-auto"
+          tabIndex={0}
+          role="group"
+          aria-label="Net worth by month"
+        >
+          <table className="w-full text-right text-sm tabular-nums">
+            <thead className="text-muted">
+              <tr>
+                {['Month', ...columns.map(([, label]) => label)].map((name) => (
+                  <th
+                    key={name}
+                    scope="col"
+                    className="py-1.5 pl-3 font-medium first:pl-0 first:text-left"
+                  >
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((m) => (
+                <tr key={m.month} className="border-t border-line">
+                  <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
+                    {formatMonth(m.month, locale)}
+                  </th>
+                  {columns.map(([key]) => (
+                    <td key={key} className="pl-3 whitespace-nowrap">
+                      {money(m[key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
   );
 }

@@ -1,6 +1,14 @@
 import {
   can,
   type Account,
+  type AssetOverview,
+  type InvestmentEntry,
+  type InvestmentOverview,
+  type InvestmentPrice,
+  type LoanEntry,
+  type LoanOverview,
+  type NetWorth,
+  type Valuation,
   type BillOverview,
   type BillPayment,
   type BudgetOverview,
@@ -71,6 +79,18 @@ export const contributionsQuery = (id: string, goalId: string) =>
 export const billsQuery = (id: string) => one<BillOverview>(id, 'bills');
 export const billPaymentsQuery = (id: string, billId: string) =>
   one<BillPayment[]>(id, 'bills', billId, 'payments');
+export const investmentsQuery = (id: string) => one<InvestmentOverview>(id, 'investments');
+export const investmentEntriesQuery = (id: string, investmentId: string) =>
+  one<InvestmentEntry[]>(id, 'investments', investmentId, 'entries');
+export const pricesQuery = (id: string, investmentId: string) =>
+  one<InvestmentPrice[]>(id, 'investments', investmentId, 'prices');
+export const assetsQuery = (id: string) => one<AssetOverview>(id, 'assets');
+export const valuationsQuery = (id: string, assetId: string) =>
+  one<Valuation[]>(id, 'assets', assetId, 'valuations');
+export const loansQuery = (id: string) => one<LoanOverview>(id, 'loans');
+export const loanEntriesQuery = (id: string, loanId: string) =>
+  one<LoanEntry[]>(id, 'loans', loanId, 'entries');
+export const netWorthQuery = (id: string) => one<NetWorth>(id, 'net-worth');
 export const notificationsQuery = (id: string) =>
   queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });
 export const budgetsQuery = (id: string, month: string) =>

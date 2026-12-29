@@ -45,6 +45,7 @@ it('upgrades from every earlier phase and keeps the records', async () => {
       select id, 'Daily', 'checking', 'EUR', 100, '2026-01-01' from workspaces returning id, workspace_id
     ) insert into transactions (workspace_id, account_id, currency, kind, status, amount, occurred_on, description)
       select workspace_id, id, 'EUR', 'expense', 'posted', -40, '2026-01-02', 'Market' from a`);
+    await migrateTo(3);
     await runMigrations(url, migrationsFolder);
     await runMigrations(url, migrationsFolder);
     const entries = await client.query(

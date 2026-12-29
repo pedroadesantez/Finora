@@ -1,4 +1,12 @@
-import { createConverter, dueDates, firstDay, lastDay, sum, toMoney } from '@finora/finance';
+import {
+  createConverter,
+  dueDates,
+  firstDay,
+  isCashFlow,
+  lastDay,
+  sum,
+  toMoney,
+} from '@finora/finance';
 import { calendarSchema, monthSchema, type Calendar } from '@finora/shared';
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -38,7 +46,7 @@ export const calendarRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const byDay = new Map<string, { income: string[]; expenses: string[] }>();
       for (const flow of await postedFlows(db, workspaceId, from, to)) {
-        if (flow.kind === 'transfer') continue;
+        if (!isCashFlow(flow.kind)) continue;
         const amount = convert(flow.amount, flow.currency, flow.date);
         if (!amount) {
           missing.add(flow.currency);

@@ -43,6 +43,9 @@ function select(db: Queryable, where: SQL | undefined) {
       categoryName: categories.name,
       transferId: transactions.transferId,
       counterpartName: otherAccount.name,
+      investmentId: transactions.investmentId,
+      assetId: transactions.assetId,
+      loanId: transactions.loanId,
       kind: transactions.kind,
       status: transactions.status,
       date: transactions.occurredOn,
@@ -64,8 +67,17 @@ function select(db: Queryable, where: SQL | undefined) {
     .$dynamic();
 }
 type Row = Awaited<ReturnType<typeof select>>[number];
-const present = ({ archivedAt, ...row }: Row): TransactionView => ({
+function sourceOf(
+  row: Pick<Row, 'investmentId' | 'assetId' | 'loanId'>,
+): TransactionView['source'] {
+  if (row.investmentId) return { type: 'investment', id: row.investmentId };
+  if (row.assetId) return { type: 'asset', id: row.assetId };
+  if (row.loanId) return { type: 'loan', id: row.loanId };
+  return null;
+}
+const present = ({ archivedAt, investmentId, assetId, loanId, ...row }: Row): TransactionView => ({
   ...row,
+  source: sourceOf({ investmentId, assetId, loanId }),
   accountArchived: archivedAt !== null,
   amount: toMoney(row.amount, row.currency),
 });
@@ -101,6 +113,14 @@ async function lockEntry(tx: Transaction, workspaceId: string, id: string, versi
       409,
       'PART_OF_TRANSFER',
       'This entry belongs to a transfer. Change the transfer instead.',
+    );
+  }
+  const source = sourceOf(row);
+  if (source) {
+    throw new AppError(
+      409,
+      'PART_OF_RECORD',
+      `This entry belongs to ${{ investment: 'an investment', asset: 'an asset', loan: 'a loan' }[source.type]}. Change it there instead.`,
     );
   }
   if (row.version !== version) throw outdated();

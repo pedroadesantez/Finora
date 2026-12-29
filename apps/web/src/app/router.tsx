@@ -17,6 +17,10 @@ import { BudgetsPage } from '../features/budgets';
 import { CalendarPage } from '../features/calendar';
 import { GoalsPage } from '../features/goals';
 import { NotificationsPage } from '../features/notifications';
+import { AssetsPage } from '../features/assets';
+import { InvestmentsPage } from '../features/investments';
+import { LoansPage } from '../features/loans';
+import { NetWorthPage } from '../features/net-worth';
 import { HomePage } from '../features/home';
 import { TransactionsPage } from '../features/transactions';
 import {
@@ -94,6 +98,10 @@ export const router = createBrowserRouter([
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'goals', element: <GoalsPage /> },
           { path: 'bills', element: <BillsPage /> },
+          { path: 'net-worth', element: <NetWorthPage /> },
+          { path: 'investments', element: <InvestmentsPage /> },
+          { path: 'assets', element: <AssetsPage /> },
+          { path: 'loans', element: <LoansPage /> },
           { path: 'calendar', element: <CalendarPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
           {

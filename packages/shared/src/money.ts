@@ -13,7 +13,9 @@ export type AccountTypeCode = (typeof ACCOUNT_TYPES)[number]['code'];
 const typeCodes = ACCOUNT_TYPES.map((type) => type.code) as [AccountTypeCode, ...AccountTypeCode[]];
 export const accountType = (code: AccountTypeCode) => ACCOUNT_TYPES.find((t) => t.code === code)!;
 
-export const ENTRY_KINDS = ['expense', 'income', 'refund', 'transfer'] as const;
+/** `capital` is money put into or taken out of an investment, an asset or a loan. */
+export const ENTRY_KINDS = ['expense', 'income', 'refund', 'transfer', 'capital'] as const;
+export const ENTRY_SOURCES = ['investment', 'asset', 'loan'] as const;
 export const STATUSES = ['posted', 'pending'] as const;
 export const CATEGORY_KINDS = ['expense', 'income'] as const;
 
@@ -43,6 +45,8 @@ export const optionalText = (max: number) =>
 const decimal = z
   .string({ error: 'Enter an amount' })
   .regex(/^-?\d{1,13}(\.\d{1,4})?$/, 'Enter a valid amount');
+/** For values that can drop to nothing. */
+export const valueSchema = decimal.refine((value) => !value.startsWith('-'), 'Enter zero or more');
 export const positiveAmountSchema = decimal.refine(
   (value) => !value.startsWith('-') && /[1-9]/.test(value),
   'Enter an amount above zero',
@@ -142,6 +146,8 @@ export const transactionSchema = z.object({
   transferId: z.uuid().nullable(),
   /** The other account of a transfer. */
   counterpartName: z.string().nullable(),
+  /** The investment, asset or loan this entry belongs to. It can only be changed there. */
+  source: z.object({ type: z.enum(ENTRY_SOURCES), id: z.uuid() }).nullable(),
   kind: z.enum(ENTRY_KINDS),
   status: z.enum(STATUSES),
   date: z.string(),

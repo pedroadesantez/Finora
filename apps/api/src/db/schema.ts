@@ -189,7 +189,13 @@ const version = () => integer('version').notNull().default(1);
 
 export const accountClassEnum = pgEnum('account_class', ['asset', 'liability']);
 export const categoryKindEnum = pgEnum('category_kind', ['expense', 'income']);
-export const entryKindEnum = pgEnum('entry_kind', ['expense', 'income', 'refund', 'transfer']);
+export const entryKindEnum = pgEnum('entry_kind', [
+  'expense',
+  'income',
+  'refund',
+  'transfer',
+  'capital',
+]);
 export const entryStatusEnum = pgEnum('entry_status', ['posted', 'pending']);
 
 /** Reference data, filled by migrations. */
@@ -246,6 +252,118 @@ export const categories = pgTable(
   ],
 );
 
+export const investmentTypeEnum = pgEnum('investment_type', [
+  'stock',
+  'fund',
+  'bond',
+  'crypto',
+  'pension',
+  'other',
+]);
+export const investmentEntryKindEnum = pgEnum('investment_entry_kind', [
+  'buy',
+  'sell',
+  'dividend',
+  'split',
+]);
+export const assetTypeEnum = pgEnum('asset_type', [
+  'property',
+  'vehicle',
+  'electronics',
+  'jewelry',
+  'collectible',
+  'other',
+]);
+export const loanTypeEnum = pgEnum('loan_type', [
+  'mortgage',
+  'car',
+  'student',
+  'personal',
+  'other',
+]);
+export const loanEntryKindEnum = pgEnum('loan_entry_kind', ['payment', 'borrow', 'correction']);
+
+/** Units, cost, value and gains are calculated from its transactions and prices, never stored. */
+export const investments = pgTable(
+  'investments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    symbol: text('symbol'),
+    type: investmentTypeEnum('type').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    notes: text('notes'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    index('investments_workspace_idx').on(t.workspaceId),
+    unique('investments_identity').on(t.id, t.workspaceId),
+  ],
+);
+
+/** Things you own, such as a home or a car. */
+export const assets = pgTable(
+  'assets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    type: assetTypeEnum('type').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    acquiredOn: date('acquired_on').notNull(),
+    cost: money('cost').notNull(),
+    soldOn: date('sold_on'),
+    salePrice: money('sale_price'),
+    notes: text('notes'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    index('assets_workspace_idx').on(t.workspaceId),
+    unique('assets_identity').on(t.id, t.workspaceId),
+    check('assets_cost_positive', sql`${t.cost} > 0`),
+    check('assets_sale_complete', sql`(${t.soldOn} is null) = (${t.salePrice} is null)`),
+    check('assets_sale_after_purchase', sql`${t.soldOn} >= ${t.acquiredOn}`),
+  ],
+);
+
+/** Money you owe. What is still owed is the opening amount plus the principal of its entries. */
+export const loans = pgTable(
+  'loans',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    type: loanTypeEnum('type').notNull(),
+    lender: text('lender'),
+    currency: char('currency', { length: 3 }).notNull(),
+    amount: money('amount').notNull(),
+    startsOn: date('starts_on').notNull(),
+    yearlyRate: numeric('yearly_rate', { precision: 7, scale: 4 }),
+    monthlyPayment: money('monthly_payment'),
+    notes: text('notes'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    index('loans_workspace_idx').on(t.workspaceId),
+    unique('loans_identity').on(t.id, t.workspaceId),
+    check('loans_amounts_positive', sql`${t.amount} > 0 and ${t.monthlyPayment} > 0`),
+    check('loans_rate_range', sql`${t.yearlyRate} between 0 and 100`),
+  ],
+);
+
 /** Ties the two entries of a transfer together. Amounts and dates live on the entries. */
 export const transfers = pgTable(
   'transfers',
@@ -272,6 +390,10 @@ export const transactions = pgTable(
     accountId: uuid('account_id').notNull(),
     categoryId: uuid('category_id'),
     transferId: uuid('transfer_id'),
+    /** The investment, asset or loan that owns this entry. */
+    investmentId: uuid('investment_id'),
+    assetId: uuid('asset_id'),
+    loanId: uuid('loan_id'),
     kind: entryKindEnum('kind').notNull(),
     status: entryStatusEnum('status').notNull(),
     occurredOn: date('occurred_on').notNull(),
@@ -304,7 +426,7 @@ export const transactions = pgTable(
     }),
     check(
       'transactions_amount_direction',
-      sql`case ${t.kind} when 'expense' then ${t.amount} < 0 when 'transfer' then ${t.amount} <> 0 else ${t.amount} > 0 end`,
+      sql`case ${t.kind}::text when 'expense' then ${t.amount} < 0 when 'transfer' then ${t.amount} <> 0 when 'capital' then ${t.amount} <> 0 else ${t.amount} > 0 end`,
     ),
     check(
       'transactions_transfer_link',
@@ -321,6 +443,26 @@ export const transactions = pgTable(
       .on(t.accountId, t.occurredOn)
       .where(sql`${t.deletedAt} is null`),
     index('transactions_category_idx').on(t.categoryId),
+    foreignKey({
+      name: 'transactions_investment_fk',
+      columns: [t.investmentId, t.workspaceId],
+      foreignColumns: [investments.id, investments.workspaceId],
+    }),
+    foreignKey({
+      name: 'transactions_asset_fk',
+      columns: [t.assetId, t.workspaceId],
+      foreignColumns: [assets.id, assets.workspaceId],
+    }),
+    foreignKey({
+      name: 'transactions_loan_fk',
+      columns: [t.loanId, t.workspaceId],
+      foreignColumns: [loans.id, loans.workspaceId],
+    }),
+    // The kind is compared as text, because a migration cannot use a new enum value right away.
+    check(
+      'transactions_source',
+      sql`num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}, ${t.transferId}) <= 1 and (${t.kind}::text <> 'capital' or num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}) = 1)`,
+    ),
     unique('transactions_identity').on(t.id, t.workspaceId),
     // At most one entry out and one entry in per transfer.
     uniqueIndex('transactions_transfer_out')
@@ -563,4 +705,132 @@ export const notifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique('notifications_event_key').on(t.userId, t.workspaceId, t.eventKey)],
+);
+
+export const investmentTransactions = pgTable(
+  'investment_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    investmentId: uuid('investment_id').notNull(),
+    kind: investmentEntryKindEnum('kind').notNull(),
+    occurredOn: date('occurred_on').notNull(),
+    quantity: numeric('quantity', { precision: 24, scale: 10 }),
+    /** The total before fees, in the investment's currency. */
+    amount: money('amount'),
+    fees: money('fees').notNull().default('0'),
+    note: text('note'),
+    /** The account entry, when the money moved through an account. */
+    transactionId: uuid('transaction_id'),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'investment_transactions_investment_fk',
+      columns: [t.investmentId, t.workspaceId],
+      foreignColumns: [investments.id, investments.workspaceId],
+    }),
+    foreignKey({
+      name: 'investment_transactions_transaction_fk',
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transactions.id, transactions.workspaceId],
+    }),
+    index('investment_transactions_investment_idx').on(t.investmentId, t.occurredOn),
+    uniqueIndex('investment_transactions_transaction_key').on(t.transactionId),
+    check(
+      'investment_transactions_complete',
+      sql`(${t.kind} = 'dividend') = (${t.quantity} is null) and (${t.kind} = 'split') = (${t.amount} is null)`,
+    ),
+    check(
+      'investment_transactions_positive',
+      sql`${t.quantity} > 0 and ${t.amount} > 0 and ${t.fees} >= 0`,
+    ),
+  ],
+);
+
+export const investmentPrices = pgTable(
+  'investment_prices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    investmentId: uuid('investment_id').notNull(),
+    date: date('price_date').notNull(),
+    price: numeric('price', { precision: 20, scale: 8 }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'investment_prices_investment_fk',
+      columns: [t.investmentId, t.workspaceId],
+      foreignColumns: [investments.id, investments.workspaceId],
+    }),
+    unique('investment_prices_day_key').on(t.investmentId, t.date),
+    check('investment_prices_not_negative', sql`${t.price} >= 0`),
+  ],
+);
+
+export const assetValuations = pgTable(
+  'asset_valuations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    assetId: uuid('asset_id').notNull(),
+    date: date('valued_on').notNull(),
+    value: money('value').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'asset_valuations_asset_fk',
+      columns: [t.assetId, t.workspaceId],
+      foreignColumns: [assets.id, assets.workspaceId],
+    }),
+    unique('asset_valuations_day_key').on(t.assetId, t.date),
+    check('asset_valuations_not_negative', sql`${t.value} >= 0`),
+  ],
+);
+
+export const loanEntries = pgTable(
+  'loan_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    loanId: uuid('loan_id').notNull(),
+    kind: loanEntryKindEnum('kind').notNull(),
+    occurredOn: date('occurred_on').notNull(),
+    /** Effect on what is owed: negative for a repayment. */
+    principal: money('principal').notNull(),
+    interest: money('interest').notNull().default('0'),
+    note: text('note'),
+    /** The account entries. Interest is an expense, so it has its own. */
+    principalTransactionId: uuid('principal_transaction_id'),
+    interestTransactionId: uuid('interest_transaction_id'),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'loan_entries_loan_fk',
+      columns: [t.loanId, t.workspaceId],
+      foreignColumns: [loans.id, loans.workspaceId],
+    }),
+    foreignKey({
+      name: 'loan_entries_principal_fk',
+      columns: [t.principalTransactionId, t.workspaceId],
+      foreignColumns: [transactions.id, transactions.workspaceId],
+    }),
+    foreignKey({
+      name: 'loan_entries_interest_fk',
+      columns: [t.interestTransactionId, t.workspaceId],
+      foreignColumns: [transactions.id, transactions.workspaceId],
+    }),
+    index('loan_entries_loan_idx').on(t.loanId, t.occurredOn),
+    check(
+      'loan_entries_direction',
+      sql`case ${t.kind} when 'payment' then ${t.principal} <= 0 and ${t.interest} >= 0 and ${t.principal} <> ${t.interest} when 'borrow' then ${t.principal} > 0 and ${t.interest} = 0 else ${t.principal} <> 0 and ${t.interest} = 0 end`,
+    ),
+  ],
 );

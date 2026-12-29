@@ -20,6 +20,7 @@ import { AppError, notFound } from './lib/errors';
 import type { Mailer } from './lib/mailer';
 import { accountRoutes } from './modules/accounts';
 import { authRoutes } from './modules/auth';
+import { assetRoutes } from './modules/assets';
 import { billRoutes } from './modules/bills';
 import { budgetRoutes } from './modules/budgets';
 import { calendarRoutes } from './modules/calendar';
@@ -27,6 +28,9 @@ import { categoryRoutes } from './modules/categories';
 import { dashboardRoutes } from './modules/dashboard';
 import { exchangeRateRoutes } from './modules/exchange-rates';
 import { goalRoutes } from './modules/goals';
+import { investmentRoutes } from './modules/investments';
+import { loanRoutes } from './modules/loans';
+import { netWorthRoutes } from './modules/net-worth';
 import { notificationRoutes } from './modules/notifications';
 import { transactionRoutes } from './modules/transactions';
 import { transferRoutes } from './modules/transfers';
@@ -174,6 +178,10 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
         bills: billRoutes,
         calendar: calendarRoutes,
         notifications: notificationRoutes,
+        investments: investmentRoutes,
+        assets: assetRoutes,
+        loans: loanRoutes,
+        'net-worth': netWorthRoutes,
       };
       for (const [path, routes] of Object.entries(records)) {
         await api.register(routes, { prefix: `/workspaces/:workspaceId/${path}` });

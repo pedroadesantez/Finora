@@ -62,11 +62,22 @@ Member management and workspace deletion have permissions but no routes yet.
 - **Monthly cost** is an average: a yearly bill counts for one twelfth. It is not what is due this month.
 - **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. Email reminders come in phase 8.
 
+## Investments, assets and loans
+
+- **Capital entries.** Buying or selling an investment or asset, and borrowing or repaying a loan, change what form your money has. In the account they are entries of kind `capital`: neither income nor expense. Only dividends (income), and interest and fees on a loan (expense), affect cash flow.
+- **One owner.** These entries belong to their investment, asset or loan, are written with it in one database transaction, and can only be changed there.
+- **Without an account:** any of them can be recorded without one, for things owned or owed before Finora.
+- **Average cost:** a sale takes its share of the total cost, fees included. Gains on paper (value - cost), gains from sales and dividends are always shown apart. These are not tax figures.
+- **Value of an investment** = units x latest price, from a price entered by hand or the last purchase or sale. There are no live prices. A split lowers older prices, so the value does not jump.
+- **Value of an asset** = its latest valuation, or its cost.
+- **Loans:** owed = opening amount + borrowed - repaid, plus corrections. It can never go below zero on any day. The suggested interest and the payoff date are estimates.
+- **Net worth** = accounts + investments + assets - credit cards - loans. Each past month uses the prices and exchange rates of its last day.
+
 ### Changing records safely
 
 - Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
 - Edits and deletions name the `version` they started from. If the record has changed since, they get `409 VERSION_CONFLICT`.
-- Paying a bill locks the bill, then the account. Code that needs both locks keeps that order.
+- Paying a bill locks the bill, then the account. Investments, assets and loans are also locked before the account. Code that needs both locks keeps that order.
 - Writing an entry locks its accounts, so an account cannot be archived or deleted at the same moment.
 - Only an account with a zero balance and nothing pending can be archived. Its entries are then frozen until it is restored.
 - An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted.
@@ -83,7 +94,7 @@ Member management and workspace deletion have permissions but no routes yet.
 1. **Foundation: built**
 2. **Financial core: built**
 3. **Planning: built**
-4. Assets and liabilities
+4. **Assets and liabilities: built**
 5. Business
 6. Spreadsheet
 7. Reports

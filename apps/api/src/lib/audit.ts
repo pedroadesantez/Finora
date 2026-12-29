@@ -16,7 +16,10 @@ interface Entry {
     | 'exchange_rate'
     | 'budget'
     | 'goal'
-    | 'bill';
+    | 'bill'
+    | 'investment'
+    | 'asset'
+    | 'loan';
   entityId?: string;
   workspaceId?: string;
   /** Names of changed fields and similar context. Never put secrets here. */

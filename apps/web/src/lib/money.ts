@@ -16,6 +16,15 @@ export const formatMoney = (amount: string, currency: string, locale: string, si
     signDisplay: signed ? 'exceptZero' : 'negative',
   }).format(amount as Intl.StringNumericLiteral);
 
+/** Plain numbers such as units, with every decimal they have. */
+export const formatNumber = (value: string, locale: string) =>
+  cached(locale, { maximumFractionDigits: 10 }).format(value as Intl.StringNumericLiteral);
+/** The price of one unit can have more decimals than the currency. */
+export const formatPrice = (value: string, currency: string, locale: string) =>
+  cached(locale, { style: 'currency', currency, maximumFractionDigits: 8 }).format(
+    value as Intl.StringNumericLiteral,
+  );
+
 export const formatCompact = (value: number, locale: string) =>
   cached(locale, { notation: Math.abs(value) >= 10_000 ? 'compact' : 'standard' }).format(value);
 

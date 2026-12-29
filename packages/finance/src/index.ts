@@ -70,7 +70,12 @@ export function createConverter(rates: Rate[], to: string): Converter {
   };
 }
 
-export type EntryKind = 'income' | 'expense' | 'refund' | 'transfer';
+export type EntryKind = 'income' | 'expense' | 'refund' | 'transfer' | 'capital';
+/**
+ * Whether an entry is income or spending. A transfer moves money between accounts. Capital moves it
+ * into or out of an investment, an asset or a loan: you own or owe more or less, but earned nothing.
+ */
+export const isCashFlow = (kind: EntryKind) => kind !== 'transfer' && kind !== 'capital';
 /** Posted entries added up per day, currency, kind and category. Amounts are signed. */
 export interface FlowGroup {
   date: string;
@@ -88,7 +93,7 @@ export interface MonthFlow {
 
 /**
  * Income, expenses and net cash flow per month, in one currency.
- * Transfers move money between your own accounts, so they are left out.
+ * Transfers and capital only change what form your money has, so they are left out.
  * Refunds reduce expenses; they are not income.
  */
 export function cashFlow(
@@ -103,7 +108,7 @@ export function cashFlow(
   for (const group of groups) {
     const month = group.date.slice(0, 7);
     const total = totals.get(month);
-    if (!total || group.kind === 'transfer') continue;
+    if (!total || !isCashFlow(group.kind)) continue;
     const amount = convert(group.amount, group.currency, group.date);
     if (!amount) {
       missing.add(group.currency);
@@ -179,3 +184,4 @@ export const todayIn = (timeZone: string, now = new Date()) =>
 /** Plain decimal text without trailing zeros, for values such as exchange rates. */
 export const plain = (value: Value) => new D(value).toFixed();
 export * from './planning';
+export * from './wealth';

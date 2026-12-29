@@ -1,14 +1,23 @@
 import type { Transaction } from '@finora/shared';
+import { Link } from 'react-router';
 import { Drawer } from '../components/ui';
 import { formatDate, formatMoney } from '../lib/money';
 import { useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
 import { EntryForm, kindLabels } from './entry-form';
 
+/** Where an entry that belongs to something else can be changed. */
+const sources = {
+  investment: { label: 'Investment', to: '/investments' },
+  asset: { label: 'Asset', to: '/assets' },
+  loan: { label: 'Loan', to: '/loans' },
+};
 const category = (t: Transaction) =>
-  t.kind === 'transfer'
-    ? `Transfer ${t.amount.startsWith('-') ? 'to' : 'from'} ${t.counterpartName}`
-    : `${t.categoryName ?? 'No category'}${t.kind === 'refund' ? ' · Refund' : ''}`;
+  t.kind === 'capital' && t.source
+    ? sources[t.source.type].label
+    : t.kind === 'transfer'
+      ? `Transfer ${t.amount.startsWith('-') ? 'to' : 'from'} ${t.counterpartName}`
+      : `${t.categoryName ?? 'No category'}${t.kind === 'refund' ? ' · Refund' : ''}`;
 
 export function TransactionList({ items }: { items: Transaction[] }) {
   const { settings, canWrite } = useWorkspace();
@@ -32,7 +41,14 @@ export function TransactionList({ items }: { items: Transaction[] }) {
               <span className="md:hidden"> · {t.accountName}</span>
             </td>
             <td className="order-1 min-w-0 pr-3">
-              {canWrite && !t.accountArchived ? (
+              {t.source ? (
+                <Link
+                  to={sources[t.source.type].to}
+                  className="block truncate font-medium underline-offset-4 hover:underline"
+                >
+                  {t.description}
+                </Link>
+              ) : canWrite && !t.accountArchived ? (
                 <Drawer
                   title={`Edit ${kindLabels[t.kind].toLowerCase()}`}
                   trigger={

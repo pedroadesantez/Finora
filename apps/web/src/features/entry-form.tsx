@@ -41,6 +41,7 @@ export const kindLabels = {
   income: 'Income',
   refund: 'Refund',
   transfer: 'Transfer',
+  capital: 'Investments, assets and loans',
 } as const;
 
 interface Values {
@@ -223,7 +224,8 @@ function LoadedForm({
     .map((c) => ({ value: c.id, label: c.name }));
   // A transfer has two sides, so an existing entry cannot turn into one, or back.
   const kinds = ENTRY_KINDS.filter(
-    (k) => !entry || (k === 'transfer') === (entry.kind === 'transfer'),
+    // Capital entries come from an investment, asset or loan.
+    (k) => k !== 'capital' && (!entry || (k === 'transfer') === (entry.kind === 'transfer')),
   );
 
   return (

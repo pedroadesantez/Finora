@@ -1,11 +1,17 @@
 import { isZero, lastDay, monthsEnding, nextMonth, todayIn } from '@finora/finance';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CashFlowChart, SpendingBars } from '../components/charts';
 import { LoadError, Loading, MonthNav, Notice } from '../components/ui';
 import { formatMoney, formatMonth } from '../lib/money';
-import { accountsQuery, dashboardQuery, transactionsQuery, useWorkspace } from '../lib/records';
+import {
+  accountsQuery,
+  dashboardQuery,
+  netWorthQuery,
+  transactionsQuery,
+  useWorkspace,
+} from '../lib/records';
 import { useAccount } from '../lib/session';
 import { countryOptions, currencyOptions, cx } from '../lib/util';
 import { AddAccount } from './accounts';
@@ -69,7 +75,7 @@ function Setup() {
   );
 }
 
-function Figure({ label, value, large }: { label: string; value: string; large?: boolean }) {
+function Figure({ label, value, large }: { label: ReactNode; value: string; large?: boolean }) {
   return (
     <div>
       <dt className="text-muted">{label}</dt>
@@ -91,6 +97,7 @@ function Overview() {
   const current = todayIn(settings.timezone).slice(0, 7);
   const [month, setMonth] = useState(current);
   const query = useQuery(dashboardQuery(workspace.id, month));
+  const worth = useQuery(netWorthQuery(workspace.id)).data?.today;
   const recent = useQuery(transactionsQuery(workspace.id, 'pageSize=5'));
   if (query.isPending) return <Loading label="Loading your overview" />;
   if (query.isError) return <LoadError error={query.error} retry={query.refetch} />;
@@ -119,6 +126,17 @@ function Overview() {
         <Figure large label="Money you have today" value={money(data.balances.held)} />
         {!isZero(data.balances.owed) && (
           <Figure large label="Owed on cards" value={money(data.balances.owed)} />
+        )}
+        {worth && [worth.investments, worth.assets, worth.loans].some((v) => !isZero(v)) && (
+          <Figure
+            large
+            label={
+              <Link to="/net-worth" className="underline underline-offset-4 hover:text-ink">
+                Net worth
+              </Link>
+            }
+            value={money(worth.net)}
+          />
         )}
       </dl>
       {data.pendingCount > 0 && (
