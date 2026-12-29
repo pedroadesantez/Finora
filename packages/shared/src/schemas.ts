@@ -91,7 +91,7 @@ export const userSchema = z.object({
 export const workspaceSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  kind: z.enum(['personal', 'shared']),
+  kind: z.enum(['personal', 'shared', 'business']),
   baseCurrency: z.string(),
   country: z.string().nullable(),
   role: z.enum(ROLES),

@@ -47,6 +47,22 @@ function describe({ type, data }: Notification, locale: string) {
         Icon: CircleAlert,
         icon: 'text-danger',
       };
+    case 'invoice_overdue':
+      return {
+        text: `${data.name} has not paid you yet`,
+        detail: `${amount}, due ${date}`,
+        to: '/invoices?state=overdue',
+        Icon: CircleAlert,
+        icon: 'text-danger',
+      };
+    case 'purchase_due':
+      return {
+        text: `Pay ${data.name}`,
+        detail: `${amount}, due ${date}`,
+        to: '/purchases?state=open',
+        Icon: Clock,
+        icon: 'text-accent',
+      };
     case 'goal_reached':
       return {
         text: `You reached your goal: ${data.name}`,
@@ -59,7 +75,7 @@ function describe({ type, data }: Notification, locale: string) {
 }
 
 export function NotificationsPage() {
-  const { workspace, settings, base } = useWorkspace();
+  const { workspace, isBusiness, settings, base } = useWorkspace();
   const query = useQuery(notificationsQuery(workspace.id));
   const { act, busy } = useAct();
   const read = (ids?: string[]) =>
@@ -88,7 +104,7 @@ export function NotificationsPage() {
       ) : query.data.items.length === 0 ? (
         <EmptyState
           title="You are up to date"
-          text="Reminders about bills, budgets and goals appear here."
+          text={`Reminders about bills, budgets and ${isBusiness ? 'invoices' : 'goals'} appear here.`}
         />
       ) : (
         <ul className="divide-y divide-line border-y border-line">

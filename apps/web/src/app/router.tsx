@@ -21,6 +21,11 @@ import { AssetsPage } from '../features/assets';
 import { InvestmentsPage } from '../features/investments';
 import { LoansPage } from '../features/loans';
 import { NetWorthPage } from '../features/net-worth';
+import { BusinessOnly, InvoicingPage } from '../features/business';
+import { ContactsPage } from '../features/contacts';
+import { InvoicePage } from '../features/invoice';
+import { EditInvoicePage, NewInvoicePage } from '../features/invoice-form';
+import { InvoicesPage } from '../features/invoices';
 import { HomePage } from '../features/home';
 import { TransactionsPage } from '../features/transactions';
 import {
@@ -102,6 +107,23 @@ export const router = createBrowserRouter([
           { path: 'investments', element: <InvestmentsPage /> },
           { path: 'assets', element: <AssetsPage /> },
           { path: 'loans', element: <LoansPage /> },
+          {
+            element: <BusinessOnly />,
+            children: [
+              { path: 'invoices', element: <InvoicesPage key="sale" direction="sale" /> },
+              { path: 'invoices/new', element: <NewInvoicePage key="sale" direction="sale" /> },
+              { path: 'purchases', element: <InvoicesPage key="purchase" direction="purchase" /> },
+              {
+                path: 'purchases/new',
+                element: <NewInvoicePage key="purchase" direction="purchase" />,
+              },
+              { path: 'invoices/:id', element: <InvoicePage /> },
+              { path: 'invoices/:id/edit', element: <EditInvoicePage /> },
+              { path: 'purchases/:id', element: <InvoicePage /> },
+              { path: 'purchases/:id/edit', element: <EditInvoicePage /> },
+              { path: 'contacts', element: <ContactsPage /> },
+            ],
+          },
           { path: 'calendar', element: <CalendarPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
           {
@@ -112,6 +134,10 @@ export const router = createBrowserRouter([
               { path: 'profile', element: <ProfilePage /> },
               { path: 'preferences', element: <PreferencesPage /> },
               { path: 'workspace', element: <WorkspacePage /> },
+              {
+                element: <BusinessOnly />,
+                children: [{ path: 'business', element: <InvoicingPage /> }],
+              },
               { path: 'categories', element: <CategoriesPage /> },
               { path: 'exchange-rates', element: <ExchangeRatesPage /> },
               { path: 'security', element: <SecurityPage /> },

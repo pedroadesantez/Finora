@@ -2,6 +2,7 @@ import { negate, toMoney } from '@finora/finance';
 import {
   createTransactionSchema,
   listTransactionsSchema,
+  OWNER_KINDS,
   transactionSchema,
   updateTransactionSchema,
   versionQuerySchema,
@@ -46,6 +47,7 @@ function select(db: Queryable, where: SQL | undefined) {
       investmentId: transactions.investmentId,
       assetId: transactions.assetId,
       loanId: transactions.loanId,
+      invoiceId: transactions.invoiceId,
       kind: transactions.kind,
       status: transactions.status,
       date: transactions.occurredOn,
@@ -68,16 +70,24 @@ function select(db: Queryable, where: SQL | undefined) {
 }
 type Row = Awaited<ReturnType<typeof select>>[number];
 function sourceOf(
-  row: Pick<Row, 'investmentId' | 'assetId' | 'loanId'>,
+  row: Pick<Row, 'investmentId' | 'assetId' | 'loanId' | 'invoiceId'>,
 ): TransactionView['source'] {
   if (row.investmentId) return { type: 'investment', id: row.investmentId };
   if (row.assetId) return { type: 'asset', id: row.assetId };
   if (row.loanId) return { type: 'loan', id: row.loanId };
+  if (row.invoiceId) return { type: 'invoice', id: row.invoiceId };
   return null;
 }
-const present = ({ archivedAt, investmentId, assetId, loanId, ...row }: Row): TransactionView => ({
+const present = ({
+  archivedAt,
+  investmentId,
+  assetId,
+  loanId,
+  invoiceId,
+  ...row
+}: Row): TransactionView => ({
   ...row,
-  source: sourceOf({ investmentId, assetId, loanId }),
+  source: sourceOf({ investmentId, assetId, loanId, invoiceId }),
   accountArchived: archivedAt !== null,
   amount: toMoney(row.amount, row.currency),
 });
@@ -120,7 +130,7 @@ async function lockEntry(tx: Transaction, workspaceId: string, id: string, versi
     throw new AppError(
       409,
       'PART_OF_RECORD',
-      `This entry belongs to ${{ investment: 'an investment', asset: 'an asset', loan: 'a loan' }[source.type]}. Change it there instead.`,
+      `This entry belongs to ${{ investment: 'an investment', asset: 'an asset', loan: 'a loan', invoice: 'an invoice' }[source.type]}. Change it there instead.`,
     );
   }
   if (row.version !== version) throw outdated();
@@ -149,14 +159,16 @@ async function prepare(
   if (previous) use(previous.accountId, 'accountId');
   checkPrecision('amount', body.amount, account.currency);
   checkDate(body, today, [account]);
-  if (body.categoryId) {
+  if (body.kind === 'contribution' || body.kind === 'withdrawal') {
+    if (body.categoryId) throw invalid('categoryId', 'Money of the owner has no category');
+  } else if (body.categoryId) {
     await checkCategory(tx, workspaceId, body.categoryId, body.kind, previous?.categoryId);
   }
   const { date, amount, ...rest } = body;
   return {
     ...rest,
     occurredOn: date,
-    amount: body.kind === 'expense' ? negate(amount) : amount,
+    amount: body.kind === 'expense' || body.kind === 'withdrawal' ? negate(amount) : amount,
     currency: account.currency,
   };
 }
@@ -183,6 +195,16 @@ export async function insertEntry(
     metadata: body,
   });
   return row!.id;
+}
+
+/** Only a business has an owner whose money is apart from its own. */
+function checkOwnerKind(request: FastifyRequest, kind: string) {
+  if (
+    (OWNER_KINDS as readonly string[]).includes(kind) &&
+    request.membership?.kind !== 'business'
+  ) {
+    throw invalid('kind', 'This is only available in a business');
+  }
 }
 
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
@@ -277,6 +299,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { workspaceId, userId } = currentWorkspace(request);
       const today = await todayFor(db, userId);
+      checkOwnerKind(request, request.body.kind);
       const id = await db.transaction((tx) =>
         once(tx, request, workspaceId, () => insertEntry(tx, request, today, request.body)),
       );
@@ -301,6 +324,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
       const { id } = request.params;
       const { version, ...body } = request.body;
       const today = await todayFor(db, userId);
+      checkOwnerKind(request, request.body.kind);
       await db.transaction(async (tx) => {
         const before = await lockEntry(tx, workspaceId, id, version);
         if (body.kind !== 'expense' && (await billPaymentOf(tx, id))) {

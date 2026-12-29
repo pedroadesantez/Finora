@@ -70,12 +70,15 @@ export function createConverter(rates: Rate[], to: string): Converter {
   };
 }
 
-export type EntryKind = 'income' | 'expense' | 'refund' | 'transfer' | 'capital';
+export type EntryKind =
+  'income' | 'expense' | 'refund' | 'transfer' | 'capital' | 'contribution' | 'withdrawal';
 /**
  * Whether an entry is income or spending. A transfer moves money between accounts. Capital moves it
  * into or out of an investment, an asset or a loan: you own or owe more or less, but earned nothing.
+ * Contributions and withdrawals are the owner's own money going into or out of a business.
  */
-export const isCashFlow = (kind: EntryKind) => kind !== 'transfer' && kind !== 'capital';
+export const isCashFlow = (kind: EntryKind) =>
+  kind === 'income' || kind === 'expense' || kind === 'refund';
 /** Posted entries added up per day, currency, kind and category. Amounts are signed. */
 export interface FlowGroup {
   date: string;
@@ -185,3 +188,4 @@ export const todayIn = (timeZone: string, now = new Date()) =>
 export const plain = (value: Value) => new D(value).toFixed();
 export * from './planning';
 export * from './wealth';
+export * from './invoices';

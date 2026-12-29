@@ -98,3 +98,31 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Paper is white, whatever the theme. */
+@media print {
+  :root,
+  [data-theme='dark'] {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --sunken: #f3f5f5;
+    --line: #dde2e2;
+    --control: #7f8a8b;
+    --ink: #14201f;
+    --muted: #546162;
+    --accent: #0b6469;
+    --accent-strong: #074b4f;
+    --accent-soft: #dff0ef;
+    --on-accent: #ffffff;
+    --danger: #b3261e;
+    --danger-soft: #fcebe9;
+    --on-danger: #ffffff;
+    --positive: #1a7146;
+    --chart-in: #00908c;
+    --chart-out: #c8641b;
+  }
+  @page {
+    margin: 16mm;
+  }
+}

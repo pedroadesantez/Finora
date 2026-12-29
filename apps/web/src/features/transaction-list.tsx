@@ -4,20 +4,23 @@ import { Drawer } from '../components/ui';
 import { formatDate, formatMoney } from '../lib/money';
 import { useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
-import { EntryForm, kindLabels } from './entry-form';
+import { EntryForm, isOwnerKind, kindLabels } from './entry-form';
 
 /** Where an entry that belongs to something else can be changed. */
 const sources = {
-  investment: { label: 'Investment', to: '/investments' },
-  asset: { label: 'Asset', to: '/assets' },
-  loan: { label: 'Loan', to: '/loans' },
+  investment: { label: 'Investment', to: () => '/investments' },
+  asset: { label: 'Asset', to: () => '/assets' },
+  loan: { label: 'Loan', to: () => '/loans' },
+  invoice: { label: 'Invoice', to: (id: string) => `/invoices/${id}` },
 };
 const category = (t: Transaction) =>
   t.kind === 'capital' && t.source
     ? sources[t.source.type].label
-    : t.kind === 'transfer'
-      ? `Transfer ${t.amount.startsWith('-') ? 'to' : 'from'} ${t.counterpartName}`
-      : `${t.categoryName ?? 'No category'}${t.kind === 'refund' ? ' · Refund' : ''}`;
+    : isOwnerKind(t.kind)
+      ? kindLabels[t.kind]
+      : t.kind === 'transfer'
+        ? `Transfer ${t.amount.startsWith('-') ? 'to' : 'from'} ${t.counterpartName}`
+        : `${t.categoryName ?? 'No category'}${t.kind === 'refund' ? ' · Refund' : ''}`;
 
 export function TransactionList({ items }: { items: Transaction[] }) {
   const { settings, canWrite } = useWorkspace();
@@ -43,7 +46,7 @@ export function TransactionList({ items }: { items: Transaction[] }) {
             <td className="order-1 min-w-0 pr-3">
               {t.source ? (
                 <Link
-                  to={sources[t.source.type].to}
+                  to={sources[t.source.type].to(t.source.id)}
                   className="block truncate font-medium underline-offset-4 hover:underline"
                 >
                   {t.description}

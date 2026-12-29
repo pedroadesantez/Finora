@@ -165,6 +165,8 @@ describe('net worth', () => {
       cash: '100.00',
       investments: '25.00',
       assets: '0.00',
+      receivables: '0.00',
+      payables: '0.00',
       cards: '20.00',
       loans: '200.00',
       owned: '125.00',

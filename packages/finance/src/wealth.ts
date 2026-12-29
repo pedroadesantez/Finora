@@ -139,12 +139,20 @@ export function payoff(
   return null;
 }
 
-export const WEALTH_GROUPS = ['cash', 'investments', 'assets', 'cards', 'loans'] as const;
+export const WEALTH_GROUPS = [
+  'cash',
+  'investments',
+  'assets',
+  'receivables',
+  'cards',
+  'loans',
+  'payables',
+] as const;
 export type WealthGroup = (typeof WEALTH_GROUPS)[number];
 export interface WealthItem {
   group: WealthGroup;
   currency: string;
-  /** What it is worth or, for cards and loans, what is owed. */
+  /** What it is worth or, for cards, loans and payables, what is owed. */
   amount: Decimal | string;
 }
 /** Net worth in one currency. The kinds of wealth stay apart, and the net adds up the figures as shown. */
@@ -164,8 +172,8 @@ export function netWorth(items: WealthItem[], date: string, currency: string, co
     WealthGroup,
     string
   >;
-  const owned = sum([groups.cash, groups.investments, groups.assets]);
-  const owed = sum([groups.cards, groups.loans]);
+  const owned = sum([groups.cash, groups.investments, groups.assets, groups.receivables]);
+  const owed = sum([groups.cards, groups.loans, groups.payables]);
   return {
     ...groups,
     owned: toMoney(owned, currency),

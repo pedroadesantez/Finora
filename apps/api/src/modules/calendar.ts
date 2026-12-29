@@ -17,6 +17,7 @@ import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth
 import { loadBills } from './bills';
 import { baseCurrency, postedFlows } from './dashboard';
 import { listRates } from './exchange-rates';
+import { loadOpenInvoices } from './invoices';
 import { todayFor } from './ledger';
 
 export const calendarRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -98,6 +99,19 @@ export const calendarRoutes: FastifyPluginAsyncZod = async (app) => {
           ),
         )
         .orderBy(asc(transactions.occurredOn), asc(transactions.createdAt));
+      const invoices = (await loadOpenInvoices(db, workspaceId)).flatMap((invoice) => {
+        const open = sum([invoice.total]).minus(sum(invoice.payments.map((p) => p.amount)));
+        if (open.isZero() || invoice.dueDate < from || invoice.dueDate > to) return [];
+        return {
+          invoiceId: invoice.id,
+          direction: invoice.direction,
+          name: invoice.contactName,
+          date: invoice.dueDate,
+          amount: toMoney(open, invoice.currency),
+          currency: invoice.currency,
+          overdue: invoice.dueDate < today,
+        };
+      });
       const goals = await db
         .select({ goalId: savingsGoals.id, name: savingsGoals.name, date: savingsGoals.targetDate })
         .from(savingsGoals)
@@ -129,6 +143,7 @@ export const calendarRoutes: FastifyPluginAsyncZod = async (app) => {
             ...entry,
             amount: toMoney(entry.amount, entry.currency),
           })),
+          invoices,
           missingRates: [...missing].sort(),
         },
       };

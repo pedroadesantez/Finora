@@ -18,6 +18,7 @@ export const workspaceColumns = {
   country: workspaces.country,
 };
 
+/** Personal first, because the web app opens the first one. */
 export const listWorkspaces = (db: Queryable, userId: string) =>
   db
     .select({ ...workspaceColumns, role: workspaceMemberships.role })

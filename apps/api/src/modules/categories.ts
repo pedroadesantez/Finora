@@ -8,18 +8,22 @@ import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Queryable } from '../db/client';
-import { bills, budgets, categories, transactions } from '../db/schema';
+import { bills, budgets, categories, invoices, transactions } from '../db/schema';
 import { audit } from '../lib/audit';
 import { AppError, notFound } from '../lib/errors';
 import { created, inWorkspace, itemInWorkspace, noContent, ok } from '../lib/http';
 import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth';
 
-export const addDefaultCategories = (db: Queryable, workspaceId: string) =>
+export const addDefaultCategories = (
+  db: Queryable,
+  workspaceId: string,
+  defaults: Record<'expense' | 'income', readonly string[]> = DEFAULT_CATEGORIES,
+) =>
   db
     .insert(categories)
     .values(
       (['expense', 'income'] as const).flatMap((kind) =>
-        DEFAULT_CATEGORIES[kind].map((name) => ({ workspaceId, kind, name })),
+        defaults[kind].map((name) => ({ workspaceId, kind, name })),
       ),
     );
 
@@ -185,6 +189,7 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
           .set({ categoryId: null })
           .where(and(eq(transactions.categoryId, id), isNotNull(transactions.deletedAt)));
         await tx.delete(budgets).where(eq(budgets.categoryId, id));
+        await tx.update(invoices).set({ categoryId: null }).where(eq(invoices.categoryId, id));
         await tx.update(bills).set({ categoryId: null }).where(eq(bills.categoryId, id));
         await tx.delete(categories).where(eq(categories.id, id));
         await audit(tx, request, {

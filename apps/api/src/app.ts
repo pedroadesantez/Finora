@@ -23,12 +23,15 @@ import { authRoutes } from './modules/auth';
 import { assetRoutes } from './modules/assets';
 import { billRoutes } from './modules/bills';
 import { budgetRoutes } from './modules/budgets';
+import { businessRoutes } from './modules/business';
 import { calendarRoutes } from './modules/calendar';
 import { categoryRoutes } from './modules/categories';
 import { dashboardRoutes } from './modules/dashboard';
 import { exchangeRateRoutes } from './modules/exchange-rates';
 import { goalRoutes } from './modules/goals';
+import { contactRoutes } from './modules/contacts';
 import { investmentRoutes } from './modules/investments';
+import { invoiceRoutes } from './modules/invoices';
 import { loanRoutes } from './modules/loans';
 import { netWorthRoutes } from './modules/net-worth';
 import { notificationRoutes } from './modules/notifications';
@@ -182,6 +185,9 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
         assets: assetRoutes,
         loans: loanRoutes,
         'net-worth': netWorthRoutes,
+        business: businessRoutes,
+        contacts: contactRoutes,
+        invoices: invoiceRoutes,
       };
       for (const [path, routes] of Object.entries(records)) {
         await api.register(routes, { prefix: `/workspaces/:workspaceId/${path}` });

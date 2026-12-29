@@ -36,7 +36,7 @@ The browser reaches the API on its own origin: through the Vite proxy in develop
 | Change workspace, members  |        |        |  yes  |  yes  |
 | Delete workspace           |        |        |       |  yes  |
 
-Member management and workspace deletion have permissions but no routes yet.
+Member management has a permission but no routes yet. The personal workspace cannot be deleted.
 
 ## Money rules
 
@@ -73,11 +73,24 @@ Member management and workspace deletion have permissions but no routes yet.
 - **Loans:** owed = opening amount + borrowed - repaid, plus corrections. It can never go below zero on any day. The suggested interest and the payoff date are estimates.
 - **Net worth** = accounts + investments + assets - credit cards - loans. Each past month uses the prices and exchange rates of its last day.
 
+## Businesses and invoices
+
+- **A business is a workspace** of kind `business`, with its own accounts, categories and totals. Nothing is added up across workspaces. Routes under `/business`, `/contacts` and `/invoices` use `requireBusiness` after `requireWorkspace`.
+- **Owner's money** put into or taken out of a business has the kind `contribution` or `withdrawal`: neither income nor expense. The other side, in the personal workspace, is recorded separately.
+- **Invoice totals:** each line is rounded, then tax is worked out once per rate on the sum of its lines. Prices are before tax. A discount is a line with a negative price.
+- **Life of an invoice to a customer:** a draft can change. Issuing gives it the next number, copies both parties' details and makes it final. After that it can only be paid or made void, and it keeps its number.
+- **Numbers** are handed out while the business row is locked, in the transaction that issues the invoice, so there are no repeats or gaps. Changing the next number by hand can leave a gap.
+- **Invoices from suppliers** count as owed at once, and can change until they have a payment. The same number from the same supplier is refused.
+- **Income and expenses follow payments, not invoices.** A payment and its account entry are saved together, and the entry can only be changed from the invoice. Payments never exceed the total.
+- **Tax** is part of the payment, so income and expenses include it. Sales, purchases and tax by invoice date are shown apart, on Home.
+- **Net worth** of a business adds unpaid invoices to customers and takes off unpaid ones from suppliers. Void invoices are left out of past months too.
+- Invoices are not certified for any tax authority.
+
 ### Changing records safely
 
 - Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
 - Edits and deletions name the `version` they started from. If the record has changed since, they get `409 VERSION_CONFLICT`.
-- Paying a bill locks the bill, then the account. Investments, assets and loans are also locked before the account. Code that needs both locks keeps that order.
+- Paying a bill locks the bill, then the account. Investments, assets, loans and invoices are also locked before the account. Code that needs both locks keeps that order.
 - Writing an entry locks its accounts, so an account cannot be archived or deleted at the same moment.
 - Only an account with a zero balance and nothing pending can be archived. Its entries are then frozen until it is restored.
 - An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted.
@@ -95,7 +108,7 @@ Member management and workspace deletion have permissions but no routes yet.
 2. **Financial core: built**
 3. **Planning: built**
 4. **Assets and liabilities: built**
-5. Business
+5. **Business: built**
 6. Spreadsheet
 7. Reports
 8. AI and automation

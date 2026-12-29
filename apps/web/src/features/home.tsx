@@ -16,6 +16,7 @@ import { useAccount } from '../lib/session';
 import { countryOptions, currencyOptions, cx } from '../lib/util';
 import { AddAccount } from './accounts';
 import { ComingUp } from './bills';
+import { SalesAndTax } from './business';
 import { TransactionList } from './transaction-list';
 import { AddEntry } from './transactions';
 
@@ -92,7 +93,7 @@ function Figure({ label, value, large }: { label: ReactNode; value: string; larg
 }
 
 function Overview() {
-  const { workspace, settings, canWrite } = useWorkspace();
+  const { workspace, isBusiness, settings, canWrite } = useWorkspace();
   const { locale } = settings;
   const current = todayIn(settings.timezone).slice(0, 7);
   const [month, setMonth] = useState(current);
@@ -127,17 +128,20 @@ function Overview() {
         {!isZero(data.balances.owed) && (
           <Figure large label="Owed on cards" value={money(data.balances.owed)} />
         )}
-        {worth && [worth.investments, worth.assets, worth.loans].some((v) => !isZero(v)) && (
-          <Figure
-            large
-            label={
-              <Link to="/net-worth" className="underline underline-offset-4 hover:text-ink">
-                Net worth
-              </Link>
-            }
-            value={money(worth.net)}
-          />
-        )}
+        {worth &&
+          [worth.investments, worth.assets, worth.loans, worth.receivables, worth.payables].some(
+            (v) => !isZero(v),
+          ) && (
+            <Figure
+              large
+              label={
+                <Link to="/net-worth" className="underline underline-offset-4 hover:text-ink">
+                  Net worth
+                </Link>
+              }
+              value={money(worth.net)}
+            />
+          )}
       </dl>
       {data.pendingCount > 0 && (
         <p className="mt-3 text-muted">
@@ -148,6 +152,7 @@ function Overview() {
         </p>
       )}
 
+      {isBusiness && <SalesAndTax />}
       <ComingUp />
 
       <section

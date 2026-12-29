@@ -1,6 +1,6 @@
 import { ENTRY_KINDS } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
@@ -10,12 +10,13 @@ import {
   LoadError,
   Loading,
   PageHeader,
+  Pager,
   SelectField,
   TextField,
 } from '../components/ui';
 import { accountsQuery, categoriesQuery, transactionsQuery, useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
-import { EntryForm, kindLabels } from './entry-form';
+import { EntryForm, isOwnerKind, kindLabels } from './entry-form';
 import { TransactionList } from './transaction-list';
 
 const FILTERS = ['search', 'accountId', 'categoryId', 'kind', 'status', 'from', 'to'];
@@ -36,7 +37,7 @@ export function AddEntry({ variant = 'primary' }: { variant?: 'primary' | 'secon
 }
 
 export function TransactionsPage() {
-  const { workspace, canWrite } = useWorkspace();
+  const { workspace, isBusiness, canWrite } = useWorkspace();
   // Filters live in the address, so a view can be bookmarked and Back works.
   const [params, setParams] = useSearchParams();
   const [showFilters, setShowFilters] = useState(false);
@@ -67,9 +68,10 @@ export function TransactionsPage() {
     value: params.get(key) ?? '',
     onChange: (event: { target: { value: string } }) => set({ [key]: event.target.value }),
   });
-  const kindOptions = ENTRY_KINDS.map((value) => ({ value, label: kindLabels[value] }));
+  const kindOptions = ENTRY_KINDS.filter((kind) => isBusiness || !isOwnerKind(kind)).map(
+    (value) => ({ value, label: kindLabels[value] }),
+  );
   const meta = query.data?.meta;
-  const pages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
 
   return (
     <>
@@ -202,27 +204,7 @@ export function TransactionsPage() {
             </label>
           </div>
           <TransactionList items={query.data.data} />
-          {pages > 1 && (
-            <nav aria-label="Pages" className="mt-5 flex items-center justify-between gap-3">
-              <Button
-                variant="secondary"
-                disabled={meta!.page <= 1}
-                onClick={() => set({ page: String(meta!.page - 1) })}
-              >
-                <ChevronLeft size={20} aria-hidden /> Previous
-              </Button>
-              <span className="text-muted">
-                Page {meta!.page} of {pages}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={meta!.page >= pages}
-                onClick={() => set({ page: String(meta!.page + 1) })}
-              >
-                Next <ChevronRight size={20} aria-hidden />
-              </Button>
-            </nav>
-          )}
+          <Pager meta={meta!} go={(page) => set({ page: String(page) })} />
         </div>
       )}
     </>

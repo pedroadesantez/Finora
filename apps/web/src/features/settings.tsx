@@ -31,19 +31,23 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { showServerErrors } from '../lib/forms';
+import { useWorkspace } from '../lib/records';
 import { useAccount, useUpdateAccount } from '../lib/session';
 import { countryOptions, currencyOptions, cx, describeDevice, timeZoneOptions } from '../lib/util';
+import { AddBusiness } from './business';
 
 const tabs = [
   ['profile', 'Profile'],
   ['preferences', 'Preferences'],
   ['workspace', 'Workspace'],
+  ['business', 'Invoicing'],
   ['categories', 'Categories'],
   ['exchange-rates', 'Exchange rates'],
   ['security', 'Security'],
 ] as const;
 
 export function SettingsLayout() {
+  const { isBusiness } = useWorkspace();
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
@@ -51,22 +55,24 @@ export function SettingsLayout() {
         aria-label="Settings"
         className="mt-5 mb-8 grid grid-cols-3 border-b border-line sm:flex sm:gap-1"
       >
-        {tabs.map(([path, label]) => (
-          <NavLink
-            key={path}
-            to={path}
-            className={({ isActive }) =>
-              cx(
-                '-outline-offset-2 border-b-2 px-1 py-2.5 text-center text-[15px] font-medium sm:px-3 sm:text-base',
-                isActive
-                  ? 'border-accent text-ink'
-                  : 'border-transparent text-muted hover:text-ink',
-              )
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
+        {tabs
+          .filter(([path]) => path !== 'business' || isBusiness)
+          .map(([path, label]) => (
+            <NavLink
+              key={path}
+              to={path}
+              className={({ isActive }) =>
+                cx(
+                  '-outline-offset-2 border-b-2 px-1 py-2.5 text-center text-[15px] font-medium sm:px-3 sm:text-base',
+                  isActive
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-muted hover:text-ink',
+                )
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
       </nav>
       <Outlet />
     </>
@@ -74,7 +80,7 @@ export function SettingsLayout() {
 }
 
 /** Form frame shared by the settings pages: error message, fields and a Save button. */
-function SettingsForm<T extends FieldValues, O>({
+export function SettingsForm<T extends FieldValues, O>({
   form,
   onSave,
   children,
@@ -259,7 +265,42 @@ function WorkspaceSection({ workspace }: { workspace: Workspace }) {
           {...form.register('country')}
         />
       </SettingsForm>
+      {workspace.kind === 'business' && can(workspace.role, 'workspace:delete') && (
+        <DeleteBusiness workspace={workspace} />
+      )}
     </Section>
+  );
+}
+
+/** A business can be deleted by its owner. The personal workspace stays with the account. */
+function DeleteBusiness({ workspace }: { workspace: Workspace }) {
+  const update = useUpdateAccount();
+  const toast = useToast();
+  const remove = useMutation({
+    mutationFn: () => api(`/workspaces/${workspace.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      update((account) => ({
+        ...account,
+        workspaces: account.workspaces.filter((item) => item.id !== workspace.id),
+      }));
+      toast('Business deleted');
+    },
+    onError: (error) => toast(error.message, 'error'),
+  });
+  return (
+    <div className="mt-6 border-t border-line pt-6">
+      <ConfirmDialog
+        trigger={
+          <Button variant="secondary" busy={remove.isPending}>
+            Delete business
+          </Button>
+        }
+        title={`Delete ${workspace.name}?`}
+        description="Its accounts, invoices and every other record disappear for everyone. You cannot undo this in Finora."
+        action="Delete business"
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
   );
 }
 
@@ -271,6 +312,12 @@ export function WorkspacePage() {
       {workspaces.map((workspace) => (
         <WorkspaceSection key={workspace.id} workspace={workspace} />
       ))}
+      <Section
+        title="Add a business"
+        description="Its accounts, invoices and totals stay apart from your personal ones."
+      >
+        <AddBusiness />
+      </Section>
     </>
   );
 }

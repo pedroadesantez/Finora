@@ -1,4 +1,4 @@
-import { addDays, openDates, toMoney } from '@finora/finance';
+import { addDays, openDates, sum, toMoney } from '@finora/finance';
 import { markReadSchema, NOTIFICATION_TYPES, notificationListSchema } from '@finora/shared';
 import { and, asc, count, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -9,9 +9,11 @@ import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth
 import { loadBills } from './bills';
 import { budgetOverview } from './budgets';
 import { listGoals } from './goals';
+import { loadOpenInvoices } from './invoices';
 import { todayFor } from './ledger';
 
 const NEAR = 0.8;
+const PURCHASE_REMINDER_DAYS = 3;
 interface Event {
   type: (typeof NOTIFICATION_TYPES)[number];
   eventKey: string;
@@ -54,6 +56,24 @@ async function currentEvents(db: Queryable, workspaceId: string, today: string) 
       type: 'goal_reached',
       eventKey: `goal_reached:${goal.id}:${goal.target}`,
       data: { name: goal.name, date: null, amount: goal.target, currency: goal.currency },
+    });
+  }
+  for (const invoice of await loadOpenInvoices(db, workspaceId)) {
+    const open = sum([invoice.total]).minus(sum(invoice.payments.map((p) => p.amount)));
+    if (open.isZero()) continue;
+    const sale = invoice.direction === 'sale';
+    // Customers have to be late; your own payments are announced a few days ahead.
+    if (invoice.dueDate >= (sale ? today : addDays(today, PURCHASE_REMINDER_DAYS + 1))) continue;
+    const type = sale ? 'invoice_overdue' : 'purchase_due';
+    events.push({
+      type,
+      eventKey: `${type}:${invoice.id}:${invoice.dueDate}`,
+      data: {
+        name: invoice.contactName,
+        date: invoice.dueDate,
+        amount: toMoney(open, invoice.currency),
+        currency: invoice.currency,
+      },
     });
   }
   return events;

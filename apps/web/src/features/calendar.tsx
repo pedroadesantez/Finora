@@ -39,6 +39,16 @@ function itemsByDay(data: Calendar, locale: string) {
       tone: bill.status === 'overdue' ? 'urgent' : bill.status === 'due' ? 'normal' : 'done',
     });
   }
+  for (const invoice of data.invoices) {
+    const amount = formatMoney(invoice.amount, invoice.currency, locale);
+    add(invoice.date, {
+      key: invoice.invoiceId,
+      to: `/${invoice.direction === 'sale' ? 'invoices' : 'purchases'}/${invoice.invoiceId}`,
+      title: invoice.name,
+      detail: `${amount} ${invoice.direction === 'sale' ? 'to receive' : 'to pay'}${invoice.overdue ? ', overdue' : ''}`,
+      tone: invoice.overdue ? 'urgent' : 'normal',
+    });
+  }
   for (const goal of data.goals) {
     add(goal.date, {
       key: goal.goalId,

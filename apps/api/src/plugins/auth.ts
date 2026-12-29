@@ -1,4 +1,4 @@
-import { can, type Permission, type Role } from '@finora/shared';
+import { can, type Permission, type Role, type Workspace } from '@finora/shared';
 import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -14,7 +14,7 @@ import {
   idempotencyKeys,
 } from '../db/schema';
 import { newToken, sha256 } from '../lib/crypto';
-import { forbidden, notFound, unauthenticated } from '../lib/errors';
+import { AppError, forbidden, notFound, unauthenticated } from '../lib/errors';
 
 const DAY = 86_400_000;
 export const ABSOLUTE_LIFETIME = 30 * DAY;
@@ -28,7 +28,7 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     auth: { userId: string; sessionId: string } | null;
-    membership: { workspaceId: string; role: Role } | null;
+    membership: { workspaceId: string; role: Role; kind: Workspace['kind'] } | null;
   }
 }
 
@@ -120,7 +120,11 @@ export const requireWorkspace = (permission: Permission) =>
     const { userId } = currentUser(request);
     const { workspaceId } = request.params as { workspaceId: string };
     const [membership] = await request.server.db
-      .select({ workspaceId: workspaces.id, role: workspaceMemberships.role })
+      .select({
+        workspaceId: workspaces.id,
+        role: workspaceMemberships.role,
+        kind: workspaces.kind,
+      })
       .from(workspaceMemberships)
       .innerJoin(workspaces, eq(workspaces.id, workspaceMemberships.workspaceId))
       .where(
@@ -134,6 +138,13 @@ export const requireWorkspace = (permission: Permission) =>
     if (!can(membership.role, permission)) throw forbidden();
     request.membership = membership;
   };
+
+/** For routes that make sense only in a business. Runs after requireWorkspace. */
+export async function requireBusiness(request: FastifyRequest) {
+  if (request.membership?.kind !== 'business') {
+    throw new AppError(409, 'NOT_A_BUSINESS', 'This is only available in a business.');
+  }
+}
 
 /** Removes sign-in data and request keys that can no longer be used. Called on a timer by the server. */
 export async function purgeExpired(db: Database) {

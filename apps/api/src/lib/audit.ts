@@ -19,7 +19,10 @@ interface Entry {
     | 'bill'
     | 'investment'
     | 'asset'
-    | 'loan';
+    | 'loan'
+    | 'business'
+    | 'contact'
+    | 'invoice';
   entityId?: string;
   workspaceId?: string;
   /** Names of changed fields and similar context. Never put secrets here. */

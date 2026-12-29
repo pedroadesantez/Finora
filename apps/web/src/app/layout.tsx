@@ -6,6 +6,7 @@ import {
   Car,
   ChartLine,
   ChartPie,
+  FileText,
   House,
   Landmark,
   LogOut,
@@ -14,26 +15,40 @@ import {
   ReceiptText,
   Scale,
   Settings,
+  ShoppingCart,
+  Users,
   Wallet,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useToast } from '../components/toast';
-import { Button, Loading, Logo, Notice } from '../components/ui';
+import { Button, Loading, Logo, Notice, SelectField } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { notificationsQuery, useWorkspace } from '../lib/records';
 import { sessionQuery, useAccount } from '../lib/session';
 import { cx } from '../lib/util';
+import { openWorkspace } from '../lib/workspace';
 
 // Each module adds its entry here when it works end to end.
-const navigation = [
+const navigation: {
+  to: string;
+  label: string;
+  Icon: LucideIcon;
+  end: boolean;
+  /** Left out everywhere else. */
+  only?: 'business' | 'personal';
+}[] = [
   { to: '/', label: 'Home', Icon: House, end: true },
+  { to: '/invoices', label: 'Invoices', Icon: FileText, end: false, only: 'business' },
+  { to: '/purchases', label: 'Purchases', Icon: ShoppingCart, end: false, only: 'business' },
+  { to: '/contacts', label: 'Contacts', Icon: Users, end: false, only: 'business' },
   { to: '/transactions', label: 'Transactions', Icon: ArrowLeftRight, end: false },
   { to: '/accounts', label: 'Accounts', Icon: Wallet, end: false },
   { to: '/budgets', label: 'Budgets', Icon: ChartPie, end: false },
-  { to: '/goals', label: 'Goals', Icon: PiggyBank, end: false },
+  { to: '/goals', label: 'Goals', Icon: PiggyBank, end: false, only: 'personal' },
   { to: '/bills', label: 'Bills', Icon: ReceiptText, end: false },
   { to: '/calendar', label: 'Calendar', Icon: CalendarDays, end: false },
   { to: '/net-worth', label: 'Net worth', Icon: Scale, end: false },
@@ -56,8 +71,30 @@ function UnreadCount() {
   );
 }
 
+/** Only for people who have more than one. */
+function WorkspaceSwitch({ onNavigate }: { onNavigate?: () => void }) {
+  const { workspaces } = useAccount();
+  const { workspace } = useWorkspace();
+  const navigate = useNavigate();
+  if (workspaces.length < 2) return null;
+  return (
+    <SelectField
+      label="Workspace"
+      value={workspace.id}
+      options={workspaces.map(({ id, name }) => ({ value: id, label: name }))}
+      onChange={(event) => {
+        openWorkspace(event.target.value);
+        // A record on screen does not exist in the other workspace.
+        navigate('/');
+        onNavigate?.();
+      }}
+    />
+  );
+}
+
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAccount();
+  const { isBusiness } = useWorkspace();
   const client = useQueryClient();
   const toast = useToast();
   const signOut = useMutation({
@@ -75,25 +112,28 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-2 pt-2">
         <Logo />
       </div>
+      <WorkspaceSwitch onNavigate={onNavigate} />
       <nav aria-label="Main" className="flex-1 space-y-1">
-        {navigation.map(({ to, label, Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              cx(
-                'flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium',
-                isActive ? 'bg-accent-soft text-ink' : 'text-muted hover:text-ink',
-              )
-            }
-          >
-            <Icon size={20} aria-hidden />
-            {label}
-            {to === '/notifications' && <UnreadCount />}
-          </NavLink>
-        ))}
+        {navigation
+          .filter(({ only }) => !only || (only === 'business') === isBusiness)
+          .map(({ to, label, Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cx(
+                  'flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium',
+                  isActive ? 'bg-accent-soft text-ink' : 'text-muted hover:text-ink',
+                )
+              }
+            >
+              <Icon size={20} aria-hidden />
+              {label}
+              {to === '/notifications' && <UnreadCount />}
+            </NavLink>
+          ))}
       </nav>
       <div className="border-t border-line pt-4">
         <div className="px-3 pb-2">
@@ -125,17 +165,17 @@ function Shell() {
     previous.current = pathname;
   }, [pathname]);
   return (
-    <div className="min-h-full lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="min-h-full lg:grid print:block lg:grid-cols-[16rem_minmax(0,1fr)]">
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-accent px-4 py-2 text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-screen border-r border-line bg-sunken lg:block">
+      <aside className="sticky top-0 hidden h-screen border-r border-line bg-sunken lg:block print:hidden">
         <Sidebar />
       </aside>
-      <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden">
+      <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden print:hidden">
         <Logo />
         <NavLink
           to="/notifications"
@@ -170,7 +210,12 @@ function Shell() {
           </Dialog.Portal>
         </Dialog.Root>
       </header>
-      <main id="main" ref={main} tabIndex={-1} className="px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+      <main
+        id="main"
+        ref={main}
+        tabIndex={-1}
+        className="px-5 py-8 sm:px-8 lg:px-12 lg:py-10 print:p-0"
+      >
         <Outlet />
       </main>
     </div>

@@ -8,7 +8,7 @@ import { netWorthQuery, useWorkspace } from '../lib/records';
 import { MissingRates } from './wealth-parts';
 
 export function NetWorthPage() {
-  const { workspace, settings } = useWorkspace();
+  const { workspace, isBusiness, settings } = useWorkspace();
   const { locale } = settings;
   const query = useQuery(netWorthQuery(workspace.id));
   if (query.isPending || query.isError) {
@@ -74,10 +74,28 @@ export function NetWorthPage() {
               { label: 'Money in accounts', amount: today.cash, to: '/accounts' },
               { label: 'Investments', amount: today.investments, to: '/investments' },
               { label: 'Assets', amount: today.assets, to: '/assets' },
+              ...(isBusiness
+                ? [
+                    {
+                      label: 'Unpaid by customers',
+                      amount: today.receivables,
+                      to: '/invoices?state=open',
+                    },
+                  ]
+                : []),
             ])}
             {group('You owe', today.owed, [
               { label: 'Credit cards', amount: today.cards, to: '/accounts' },
               { label: 'Loans', amount: today.loans, to: '/loans' },
+              ...(isBusiness
+                ? [
+                    {
+                      label: 'Unpaid to suppliers',
+                      amount: today.payables,
+                      to: '/purchases?state=open',
+                    },
+                  ]
+                : []),
             ])}
           </div>
         </>

@@ -266,8 +266,12 @@ const netWorthFigures = z.object({
   cash: z.string(),
   investments: z.string(),
   assets: z.string(),
+  /** Unpaid invoices to customers. Businesses only. */
+  receivables: z.string(),
   cards: z.string(),
   loans: z.string(),
+  /** Unpaid invoices from suppliers. */
+  payables: z.string(),
   owned: z.string(),
   owed: z.string(),
   net: z.string(),

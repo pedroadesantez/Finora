@@ -14,8 +14,18 @@ const typeCodes = ACCOUNT_TYPES.map((type) => type.code) as [AccountTypeCode, ..
 export const accountType = (code: AccountTypeCode) => ACCOUNT_TYPES.find((t) => t.code === code)!;
 
 /** `capital` is money put into or taken out of an investment, an asset or a loan. */
-export const ENTRY_KINDS = ['expense', 'income', 'refund', 'transfer', 'capital'] as const;
-export const ENTRY_SOURCES = ['investment', 'asset', 'loan'] as const;
+export const ENTRY_KINDS = [
+  'expense',
+  'income',
+  'refund',
+  'transfer',
+  'capital',
+  'contribution',
+  'withdrawal',
+] as const;
+/** The owner's own money going into or out of a business. Neither income nor an expense. */
+export const OWNER_KINDS = ['contribution', 'withdrawal'] as const;
+export const ENTRY_SOURCES = ['investment', 'asset', 'loan', 'invoice'] as const;
 export const STATUSES = ['posted', 'pending'] as const;
 export const CATEGORY_KINDS = ['expense', 'income'] as const;
 
@@ -35,6 +45,24 @@ export const DEFAULT_CATEGORIES = {
     'Fees and taxes',
   ],
   income: ['Salary', 'Self-employment', 'Interest', 'Gifts'],
+} as const;
+
+/** The same for a new business. */
+export const BUSINESS_CATEGORIES = {
+  expense: [
+    'Goods and materials',
+    'Rent and utilities',
+    'Salaries',
+    'Services',
+    'Software',
+    'Equipment',
+    'Marketing',
+    'Travel',
+    'Insurance',
+    'Bank fees',
+    'Taxes',
+  ],
+  income: ['Sales', 'Services', 'Interest', 'Other income'],
 } as const;
 
 export const nameSchema = (max = 80) =>
@@ -116,7 +144,8 @@ const entryFields = {
 };
 export const createTransactionSchema = z.object({
   ...entryFields,
-  kind: z.enum(['expense', 'income', 'refund']),
+  /** Contributions and withdrawals exist only in a business. */
+  kind: z.enum(['expense', 'income', 'refund', ...OWNER_KINDS]),
   accountId: z.uuid('Choose an account'),
   categoryId: z.uuid('Choose a category').nullable().default(null),
   /** Always positive; the kind decides the direction. */

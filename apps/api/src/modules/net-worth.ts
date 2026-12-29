@@ -18,6 +18,7 @@ import { loadAssets } from './assets';
 import { baseCurrency } from './dashboard';
 import { listRates } from './exchange-rates';
 import { follow, loadInvestments } from './investments';
+import { loadOpenInvoices } from './invoices';
 import { todayFor } from './ledger';
 import { loadLoans, owedOn } from './loans';
 
@@ -66,6 +67,7 @@ export const netWorthRoutes: FastifyPluginAsyncZod = async (app) => {
           investments: await loadInvestments(tx, workspaceId),
           assets: await loadAssets(tx, workspaceId),
           loans: await loadLoans(tx, workspaceId),
+          invoices: await loadOpenInvoices(tx, workspaceId),
         }),
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       );
@@ -106,6 +108,15 @@ export const netWorthRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         for (const loan of data.loans) {
           items.push({ group: 'loans', currency: loan.currency, amount: owedOn(loan, date) });
+        }
+        for (const invoice of data.invoices) {
+          if (invoice.issueDate > date) continue;
+          const paid = invoice.payments.filter((p) => p.date <= date).map((p) => p.amount);
+          items.push({
+            group: invoice.direction === 'sale' ? 'receivables' : 'payables',
+            currency: invoice.currency,
+            amount: sum([invoice.total]).minus(sum(paid)),
+          });
         }
         const { missing: without, ...figures } = netWorth(items, date, data.currency, convert);
         without.forEach((currency) => missing.add(currency));

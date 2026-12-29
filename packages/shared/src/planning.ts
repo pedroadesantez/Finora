@@ -188,6 +188,18 @@ export const calendarSchema = z.object({
       currency: z.string(),
     }),
   ),
+  /** Due dates of unpaid invoices. */
+  invoices: z.array(
+    z.object({
+      invoiceId: z.uuid(),
+      direction: z.enum(['sale', 'purchase']),
+      name: z.string(),
+      date: z.string(),
+      amount: z.string(),
+      currency: z.string(),
+      overdue: z.boolean(),
+    }),
+  ),
   missingRates: z.array(z.string()),
 });
 
@@ -198,6 +210,8 @@ export const NOTIFICATION_TYPES = [
   'budget_near',
   'budget_over',
   'goal_reached',
+  'invoice_overdue',
+  'purchase_due',
 ] as const;
 export const notificationSchema = z.object({
   id: z.uuid(),

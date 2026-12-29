@@ -2,6 +2,11 @@ import {
   can,
   type Account,
   type AssetOverview,
+  type BusinessProfile,
+  type BusinessSummary,
+  type Contact,
+  type Invoice,
+  type InvoiceSummary,
   type InvestmentEntry,
   type InvestmentOverview,
   type InvestmentPrice,
@@ -25,16 +30,19 @@ import {
 import { keepPreviousData, queryOptions, useQueryClient } from '@tanstack/react-query';
 import { api, apiPage } from './api';
 import { useAccount } from './session';
+import { useOpenWorkspaceId } from './workspace';
 
-/** The workspace on screen. Everyone has one until sharing is added. */
+/** The workspace on screen: the one chosen last, or else the personal one. */
 export function useWorkspace() {
   const { workspaces, settings } = useAccount();
-  const workspace = workspaces[0];
+  const openId = useOpenWorkspaceId();
+  const workspace = workspaces.find((item) => item.id === openId) ?? workspaces[0];
   if (!workspace) throw new Error('This person has no workspace');
   return {
     workspace,
     settings,
     base: `/workspaces/${workspace.id}`,
+    isBusiness: workspace.kind === 'business',
     canWrite: can(workspace.role, 'records:write'),
   };
 }
@@ -90,6 +98,22 @@ export const valuationsQuery = (id: string, assetId: string) =>
 export const loansQuery = (id: string) => one<LoanOverview>(id, 'loans');
 export const loanEntriesQuery = (id: string, loanId: string) =>
   one<LoanEntry[]>(id, 'loans', loanId, 'entries');
+export const businessQuery = (id: string) => one<BusinessProfile>(id, 'business');
+export const businessSummaryQuery = (id: string, from: string, to: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'business', 'summary', from, to],
+    queryFn: () => api<BusinessSummary>(`/workspaces/${id}/business/summary?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+  });
+export const contactsQuery = (id: string) => list<Contact>(id, 'contacts');
+export const invoicesQuery = (id: string, search: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'invoices', 'list', search],
+    queryFn: () => apiPage<InvoiceSummary>(`/workspaces/${id}/invoices?${search}`),
+    placeholderData: keepPreviousData,
+  });
+export const invoiceQuery = (id: string, invoiceId: string) =>
+  one<Invoice>(id, 'invoices', invoiceId);
 export const netWorthQuery = (id: string) => one<NetWorth>(id, 'net-worth');
 export const notificationsQuery = (id: string) =>
   queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });

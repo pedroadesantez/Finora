@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   char,
   check,
   date,
@@ -29,7 +30,7 @@ const updatedAt = () =>
 
 export const themeEnum = pgEnum('theme', ['system', 'light', 'dark']);
 export const tokenPurposeEnum = pgEnum('token_purpose', ['verify_email', 'reset_password']);
-export const workspaceKindEnum = pgEnum('workspace_kind', ['personal', 'shared']);
+export const workspaceKindEnum = pgEnum('workspace_kind', ['personal', 'shared', 'business']);
 export const roleEnum = pgEnum('workspace_role', ['owner', 'admin', 'editor', 'viewer']);
 
 export const users = pgTable(
@@ -195,6 +196,8 @@ export const entryKindEnum = pgEnum('entry_kind', [
   'refund',
   'transfer',
   'capital',
+  'contribution',
+  'withdrawal',
 ]);
 export const entryStatusEnum = pgEnum('entry_status', ['posted', 'pending']);
 
@@ -364,6 +367,137 @@ export const loans = pgTable(
   ],
 );
 
+export const invoiceDirectionEnum = pgEnum('invoice_direction', ['sale', 'purchase']);
+export const invoiceStatusEnum = pgEnum('invoice_status', ['draft', 'issued', 'void']);
+
+/** What a business prints on its invoices. One row per business workspace. */
+export const businesses = pgTable(
+  'businesses',
+  {
+    workspaceId: uuid('workspace_id')
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: 'restrict' }),
+    legalName: text('legal_name').notNull(),
+    address: text('address'),
+    taxId: text('tax_id'),
+    email: text('email'),
+    phone: text('phone'),
+    paymentDetails: text('payment_details'),
+    footer: text('footer'),
+    invoicePrefix: text('invoice_prefix').notNull().default('INV-'),
+    nextNumber: integer('next_number').notNull().default(1),
+    paymentDays: smallint('payment_days').notNull().default(30),
+    version: version(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('businesses_numbers', sql`${t.nextNumber} > 0 and ${t.paymentDays} between 0 and 365`),
+  ],
+);
+
+/** Customers and suppliers. One company can be both. */
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    isCustomer: boolean('is_customer').notNull(),
+    isSupplier: boolean('is_supplier').notNull(),
+    address: text('address'),
+    taxId: text('tax_id'),
+    email: text('email'),
+    phone: text('phone'),
+    notes: text('notes'),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    archivedAt: at('archived_at'),
+  },
+  (t) => [
+    index('contacts_workspace_idx').on(t.workspaceId),
+    unique('contacts_identity').on(t.id, t.workspaceId),
+    check('contacts_role', sql`${t.isCustomer} or ${t.isSupplier}`),
+  ],
+);
+
+export interface InvoiceParty {
+  name: string;
+  address: string | null;
+  taxId: string | null;
+  email: string | null;
+  phone: string | null;
+}
+export interface InvoiceSnapshot {
+  customer: InvoiceParty;
+  seller: InvoiceParty & { paymentDetails: string | null; footer: string | null };
+}
+/** Invoices to customers (sale) and from suppliers (purchase). */
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    direction: invoiceDirectionEnum('direction').notNull(),
+    status: invoiceStatusEnum('status').notNull(),
+    contactId: uuid('contact_id').notNull(),
+    /** Given when a sale is issued, or copied from the supplier. */
+    number: text('number'),
+    currency: char('currency', { length: 3 }).notNull(),
+    issueDate: date('issue_date').notNull(),
+    dueDate: date('due_date').notNull(),
+    categoryId: uuid('category_id'),
+    notes: text('notes'),
+    /** Written together with the lines they are calculated from, so lists can filter on them. */
+    net: money('net').notNull(),
+    tax: money('tax').notNull(),
+    total: money('total').notNull(),
+    /** Both parties as they were on the day a sale was issued. */
+    parties: jsonb('parties').$type<InvoiceSnapshot>(),
+    version: version(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    voidedOn: date('voided_on'),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    unique('invoices_identity').on(t.id, t.workspaceId),
+    index('invoices_workspace_date_idx').on(t.workspaceId, t.direction, t.issueDate),
+    index('invoices_contact_idx').on(t.contactId),
+    foreignKey({
+      name: 'invoices_contact_fk',
+      columns: [t.contactId, t.workspaceId],
+      foreignColumns: [contacts.id, contacts.workspaceId],
+    }),
+    foreignKey({
+      name: 'invoices_category_fk',
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [categories.id, categories.workspaceId],
+    }),
+    // A number is never used twice, not even after an invoice is void.
+    uniqueIndex('invoices_sale_number_key')
+      .on(t.workspaceId, t.number)
+      .where(sql`${t.direction} = 'sale'`),
+    uniqueIndex('invoices_purchase_number_key')
+      .on(t.contactId, sql`lower(${t.number})`)
+      .where(sql`${t.direction} = 'purchase' and ${t.deletedAt} is null`),
+    check('invoices_amounts', sql`${t.total} > 0 and ${t.total} = ${t.net} + ${t.tax}`),
+    check('invoices_dates', sql`${t.dueDate} >= ${t.issueDate}`),
+    check(
+      'invoices_sale_complete',
+      sql`${t.direction} <> 'sale' or (${t.status} = 'draft') = (${t.number} is null) and (${t.status} = 'draft') = (${t.parties} is null)`,
+    ),
+    check(
+      'invoices_sale_kept',
+      sql`${t.deletedAt} is null or ${t.direction} = 'purchase' or ${t.status} = 'draft'`,
+    ),
+    check('invoices_void_date', sql`(${t.status} = 'void') = (${t.voidedOn} is not null)`),
+  ],
+);
+
 /** Ties the two entries of a transfer together. Amounts and dates live on the entries. */
 export const transfers = pgTable(
   'transfers',
@@ -390,10 +524,11 @@ export const transactions = pgTable(
     accountId: uuid('account_id').notNull(),
     categoryId: uuid('category_id'),
     transferId: uuid('transfer_id'),
-    /** The investment, asset or loan that owns this entry. */
+    /** The investment, asset, loan or invoice that owns this entry. */
     investmentId: uuid('investment_id'),
     assetId: uuid('asset_id'),
     loanId: uuid('loan_id'),
+    invoiceId: uuid('invoice_id'),
     kind: entryKindEnum('kind').notNull(),
     status: entryStatusEnum('status').notNull(),
     occurredOn: date('occurred_on').notNull(),
@@ -426,7 +561,7 @@ export const transactions = pgTable(
     }),
     check(
       'transactions_amount_direction',
-      sql`case ${t.kind}::text when 'expense' then ${t.amount} < 0 when 'transfer' then ${t.amount} <> 0 when 'capital' then ${t.amount} <> 0 else ${t.amount} > 0 end`,
+      sql`case ${t.kind}::text when 'expense' then ${t.amount} < 0 when 'withdrawal' then ${t.amount} < 0 when 'transfer' then ${t.amount} <> 0 when 'capital' then ${t.amount} <> 0 else ${t.amount} > 0 end`,
     ),
     check(
       'transactions_transfer_link',
@@ -458,10 +593,19 @@ export const transactions = pgTable(
       columns: [t.loanId, t.workspaceId],
       foreignColumns: [loans.id, loans.workspaceId],
     }),
+    foreignKey({
+      name: 'transactions_invoice_fk',
+      columns: [t.invoiceId, t.workspaceId],
+      foreignColumns: [invoices.id, invoices.workspaceId],
+    }),
+    check(
+      'transactions_owner_money',
+      sql`${t.kind}::text not in ('contribution', 'withdrawal') or (${t.categoryId} is null and num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}, ${t.invoiceId}) = 0)`,
+    ),
     // The kind is compared as text, because a migration cannot use a new enum value right away.
     check(
       'transactions_source',
-      sql`num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}, ${t.transferId}) <= 1 and (${t.kind}::text <> 'capital' or num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}) = 1)`,
+      sql`num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}, ${t.invoiceId}, ${t.transferId}) <= 1 and (${t.kind}::text <> 'capital' or num_nonnulls(${t.investmentId}, ${t.assetId}, ${t.loanId}) = 1)`,
     ),
     unique('transactions_identity').on(t.id, t.workspaceId),
     // At most one entry out and one entry in per transfer.
@@ -521,6 +665,8 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'budget_near',
   'budget_over',
   'goal_reached',
+  'invoice_overdue',
+  'purchase_due',
 ]);
 
 /** A row sets the amount from its month on, until a later row. Past months keep their budgets. */
@@ -832,5 +978,54 @@ export const loanEntries = pgTable(
       'loan_entries_direction',
       sql`case ${t.kind} when 'payment' then ${t.principal} <= 0 and ${t.interest} >= 0 and ${t.principal} <> ${t.interest} when 'borrow' then ${t.principal} > 0 and ${t.interest} = 0 else ${t.principal} <> 0 and ${t.interest} = 0 end`,
     ),
+  ],
+);
+
+export const invoiceLines = pgTable(
+  'invoice_lines',
+  {
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    position: smallint('position').notNull(),
+    description: text('description').notNull(),
+    quantity: numeric('quantity', { precision: 11, scale: 4 }).notNull(),
+    /** Before tax. Negative for a discount. */
+    unitPrice: numeric('unit_price', { precision: 15, scale: 4 }).notNull(),
+    taxRate: numeric('tax_rate', { precision: 6, scale: 3 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.invoiceId, t.position] }),
+    check('invoice_lines_ranges', sql`${t.quantity} > 0 and ${t.taxRate} between 0 and 100`),
+  ],
+);
+
+export const invoicePayments = pgTable(
+  'invoice_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    invoiceId: uuid('invoice_id').notNull(),
+    paidOn: date('paid_on').notNull(),
+    /** In the invoice's currency. */
+    amount: money('amount').notNull(),
+    transactionId: uuid('transaction_id'),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'invoice_payments_invoice_fk',
+      columns: [t.invoiceId, t.workspaceId],
+      foreignColumns: [invoices.id, invoices.workspaceId],
+    }),
+    foreignKey({
+      name: 'invoice_payments_transaction_fk',
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transactions.id, transactions.workspaceId],
+    }),
+    index('invoice_payments_invoice_idx').on(t.invoiceId),
+    uniqueIndex('invoice_payments_transaction_key').on(t.transactionId),
+    check('invoice_payments_positive', sql`${t.amount} > 0`),
   ],
 );

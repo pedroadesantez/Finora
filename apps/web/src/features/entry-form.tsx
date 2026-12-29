@@ -3,6 +3,7 @@ import {
   createTransactionSchema,
   createTransferSchema,
   ENTRY_KINDS,
+  OWNER_KINDS,
   type Transaction,
   type Transfer,
 } from '@finora/shared';
@@ -42,7 +43,13 @@ export const kindLabels = {
   refund: 'Refund',
   transfer: 'Transfer',
   capital: 'Investments, assets and loans',
+  contribution: 'Money from owner',
+  withdrawal: 'Money to owner',
 } as const;
+export const isOwnerKind = (kind: string) => (OWNER_KINDS as readonly string[]).includes(kind);
+
+const refundHint =
+  'Money back for something you bought. It lowers your spending and is not income.';
 
 interface Values {
   kind: (typeof ENTRY_KINDS)[number];
@@ -89,7 +96,7 @@ const resolverFor =
           ...common,
           kind: values.kind,
           accountId: values.accountId,
-          categoryId: values.categoryId || null,
+          categoryId: isOwnerKind(values.kind) ? null : values.categoryId || null,
         });
     if (result.success) {
       const payload = { type: transfer ? 'transfer' : 'transaction', body: result.data } as Payload;
@@ -142,7 +149,7 @@ function LoadedForm({
   transfer?: Transfer;
   close: () => void;
 }) {
-  const { workspace, settings, base } = useWorkspace();
+  const { workspace, isBusiness, settings, base } = useWorkspace();
   const { locale } = settings;
   const accounts = useQuery(accountsQuery(workspace.id)).data ?? [];
   const categories = useQuery(categoriesQuery(workspace.id)).data ?? [];
@@ -225,13 +232,30 @@ function LoadedForm({
   // A transfer has two sides, so an existing entry cannot turn into one, or back.
   const kinds = ENTRY_KINDS.filter(
     // Capital entries come from an investment, asset or loan.
-    (k) => k !== 'capital' && (!entry || (k === 'transfer') === (entry.kind === 'transfer')),
+    (k) =>
+      k !== 'capital' &&
+      (isBusiness || !isOwnerKind(k)) &&
+      (!entry || (k === 'transfer') === (entry.kind === 'transfer')),
   );
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
       {errors.root && <Notice kind="error">{errors.root.message}</Notice>}
-      {kinds.length > 1 && (
+      {kinds.length > 1 && isBusiness && (
+        <SelectField
+          label="Type"
+          options={kinds.map((value) => ({ value, label: kindLabels[value] }))}
+          hint={
+            isOwnerKind(kind)
+              ? 'Your own money going into or out of the business. It is not income or an expense.'
+              : kind === 'refund'
+                ? refundHint
+                : undefined
+          }
+          {...form.register('kind', { onChange: () => form.setValue('categoryId', '') })}
+        />
+      )}
+      {kinds.length > 1 && !isBusiness && (
         <fieldset>
           <legend className="mb-1.5 font-medium">Type</legend>
           <div className="flex rounded-lg border border-control p-1">
@@ -253,11 +277,7 @@ function LoadedForm({
               </label>
             ))}
           </div>
-          {kind === 'refund' && (
-            <p className="mt-1.5 text-sm text-muted">
-              Money back for something you bought. It lowers your spending and is not income.
-            </p>
-          )}
+          {kind === 'refund' && <p className="mt-1.5 text-sm text-muted">{refundHint}</p>}
         </fieldset>
       )}
       <SelectField
@@ -301,7 +321,7 @@ function LoadedForm({
         error={errors.description?.message}
         {...form.register('description')}
       />
-      {!isTransfer && (
+      {!isTransfer && !isOwnerKind(kind) && (
         <SelectField
           label="Category"
           placeholder="No category"

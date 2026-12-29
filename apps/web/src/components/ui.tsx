@@ -437,3 +437,28 @@ export function Meter({
     </div>
   );
 }
+
+/** Steps through a long list. Shows nothing when everything fits on one page. */
+export function Pager({
+  meta,
+  go,
+}: {
+  meta: { page: number; pageSize: number; total: number };
+  go: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(meta.total / meta.pageSize));
+  if (pages === 1) return null;
+  return (
+    <nav aria-label="Pages" className="mt-5 flex items-center justify-between gap-3">
+      <Button variant="secondary" disabled={meta.page <= 1} onClick={() => go(meta.page - 1)}>
+        <ChevronLeft size={20} aria-hidden /> Previous
+      </Button>
+      <span className="text-muted">
+        Page {meta.page} of {pages}
+      </span>
+      <Button variant="secondary" disabled={meta.page >= pages} onClick={() => go(meta.page + 1)}>
+        Next <ChevronRight size={20} aria-hidden />
+      </Button>
+    </nav>
+  );
+}
