@@ -1,0 +1,113 @@
+import { createBrowserRouter, Link, Navigate, Outlet } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { buttonClass } from '../components/ui';
+import {
+  AuthLayout,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  SignedOutOnly,
+  SignInPage,
+  SignUpPage,
+  VerifyEmailPage,
+} from '../features/auth';
+import { HomePage } from '../features/home';
+import {
+  PreferencesPage,
+  ProfilePage,
+  SecurityPage,
+  SettingsLayout,
+  WorkspacePage,
+} from '../features/settings';
+import { sessionQuery } from '../lib/session';
+import { useTheme } from '../lib/theme';
+import { AppLayout } from './layout';
+
+function Root() {
+  const { data } = useQuery(sessionQuery);
+  useTheme(data?.settings.theme);
+  return <Outlet />;
+}
+
+function Message({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text: string;
+  action: React.ReactNode;
+}) {
+  return (
+    <main className="mx-auto max-w-md px-5 py-20">
+      <title>{`${title} · Finora`}</title>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <p className="mt-2 mb-6 text-muted">{text}</p>
+      {action}
+    </main>
+  );
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <Root />,
+    errorElement: (
+      <Message
+        title="This page stopped working"
+        text="Reload it to try again. Anything you already saved is safe."
+        action={
+          <a href="/" className={buttonClass()}>
+            Reload Finora
+          </a>
+        }
+      />
+    ),
+    children: [
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            element: <SignedOutOnly />,
+            children: [
+              { path: 'sign-in', element: <SignInPage /> },
+              { path: 'sign-up', element: <SignUpPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
+            ],
+          },
+          { path: 'verify-email', element: <VerifyEmailPage /> },
+          { path: 'reset-password', element: <ResetPasswordPage /> },
+        ],
+      },
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <HomePage /> },
+          {
+            path: 'settings',
+            element: <SettingsLayout />,
+            children: [
+              { index: true, element: <Navigate to="profile" replace /> },
+              { path: 'profile', element: <ProfilePage /> },
+              { path: 'preferences', element: <PreferencesPage /> },
+              { path: 'workspace', element: <WorkspacePage /> },
+              { path: 'security', element: <SecurityPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        path: '*',
+        element: (
+          <Message
+            title="Page not found"
+            text="The address may be mistyped, or the page may have moved."
+            action={
+              <Link to="/" className={buttonClass()}>
+                Go to Home
+              </Link>
+            }
+          />
+        ),
+      },
+    ],
+  },
+]);

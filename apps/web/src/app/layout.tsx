@@ -1,0 +1,150 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { House, LogOut, Menu, Settings, X } from 'lucide-react';
+import { Dialog } from 'radix-ui';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { useToast } from '../components/toast';
+import { Button, Loading, Logo, Notice } from '../components/ui';
+import { api, ApiError } from '../lib/api';
+import { sessionQuery, useAccount } from '../lib/session';
+import { cx } from '../lib/util';
+
+// Each module adds its entry here when it works end to end.
+const navigation = [
+  { to: '/', label: 'Home', Icon: House, end: true },
+  { to: '/settings', label: 'Settings', Icon: Settings, end: false },
+];
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { user } = useAccount();
+  const client = useQueryClient();
+  const toast = useToast();
+  const signOut = useMutation({
+    mutationFn: () => api('/auth/sign-out', { method: 'POST' }),
+    onSuccess: () => {
+      client.setQueryData(sessionQuery.queryKey, null);
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError && error.status === 401)) toast(error.message, 'error');
+    },
+  });
+  return (
+    <div className="flex h-full flex-col gap-8 p-4">
+      <div className="px-2 pt-2">
+        <Logo />
+      </div>
+      <nav aria-label="Main" className="flex-1 space-y-1">
+        {navigation.map(({ to, label, Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cx(
+                'flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium',
+                isActive ? 'bg-accent-soft text-ink' : 'text-muted hover:text-ink',
+              )
+            }
+          >
+            <Icon size={20} aria-hidden />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="border-t border-line pt-4">
+        <div className="px-3 pb-2">
+          <p className="truncate font-medium">{user.displayName}</p>
+          <p className="truncate text-sm text-muted">{user.email}</p>
+        </div>
+        <button
+          type="button"
+          disabled={signOut.isPending}
+          onClick={() => signOut.mutate()}
+          className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 font-medium text-muted hover:text-ink"
+        >
+          <LogOut size={20} aria-hidden />
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Shell() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const previous = useRef(pathname);
+  // Move focus to the new page, so keyboard and screen reader users are not left in the menu.
+  useEffect(() => {
+    if (previous.current !== pathname) main.current?.focus();
+    previous.current = pathname;
+  }, [pathname]);
+  return (
+    <div className="min-h-full lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-lg bg-accent px-4 py-2 text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+      <aside className="sticky top-0 hidden h-screen border-r border-line bg-sunken lg:block">
+        <Sidebar />
+      </aside>
+      <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden">
+        <Logo />
+        <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Trigger
+            aria-label="Open menu"
+            className="grid size-11 place-items-center rounded-lg"
+          >
+            <Menu aria-hidden />
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+            <Dialog.Content
+              aria-describedby={undefined}
+              className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-canvas shadow-xl"
+            >
+              <Dialog.Title className="sr-only">Menu</Dialog.Title>
+              <Sidebar onNavigate={() => setOpen(false)} />
+              <Dialog.Close
+                aria-label="Close menu"
+                className="absolute top-4 right-3 grid size-11 place-items-center rounded-lg"
+              >
+                <X aria-hidden />
+              </Dialog.Close>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </header>
+      <main id="main" ref={main} tabIndex={-1} className="px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+/** Lets signed-in people through and sends everyone else to sign in. */
+export function AppLayout() {
+  const query = useQuery(sessionQuery);
+  const { pathname, search } = useLocation();
+  if (query.isPending) return <Loading />;
+  if (query.data === undefined) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 p-8">
+        <Notice kind="error">{query.error?.message}</Notice>
+        <Button onClick={() => query.refetch()} busy={query.isFetching}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  if (query.data === null) {
+    const next = pathname === '/' ? '' : `?next=${encodeURIComponent(pathname + search)}`;
+    return <Navigate to={`/sign-in${next}`} replace />;
+  }
+  return <Shell />;
+}

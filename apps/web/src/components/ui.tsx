@@ -1,0 +1,262 @@
+import { CircleAlert, CircleCheck, Eye, EyeOff, Info } from 'lucide-react';
+import { AlertDialog } from 'radix-ui';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { cx } from '../lib/util';
+
+const buttonStyles = {
+  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
+  secondary: 'border border-control text-ink hover:bg-sunken',
+  danger: 'bg-danger text-on-danger hover:opacity-90',
+  quiet: 'text-accent underline-offset-4 hover:underline',
+};
+type ButtonProps = ComponentProps<'button'> & {
+  variant?: keyof typeof buttonStyles;
+  busy?: boolean;
+};
+export const buttonClass = (variant: keyof typeof buttonStyles = 'primary') =>
+  cx(
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors',
+    'disabled:cursor-not-allowed disabled:opacity-55',
+    buttonStyles[variant],
+  );
+
+/** `busy` blocks repeated clicks while a request is running. */
+export function Button({
+  variant,
+  busy,
+  disabled,
+  className,
+  type = 'button',
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      className={cx(buttonClass(variant), className)}
+      {...props}
+    />
+  );
+}
+
+interface FieldProps {
+  label: string;
+  hint?: string;
+  error?: string;
+}
+const controlClass = (error?: string) =>
+  cx(
+    'block min-h-11 w-full rounded-lg border bg-surface px-3 text-base text-ink placeholder:text-muted',
+    error ? 'border-danger' : 'border-control',
+  );
+
+function Field({
+  id,
+  label,
+  hint,
+  error,
+  children,
+}: FieldProps & { id: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block font-medium">
+        {label}
+      </label>
+      {children}
+      {hint && !error && (
+        <p id={`${id}-note`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-note`} className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+const describe = (id: string, { hint, error }: Pick<FieldProps, 'hint' | 'error'>) => ({
+  id,
+  'aria-invalid': error ? true : undefined,
+  'aria-describedby': hint || error ? `${id}-note` : undefined,
+});
+
+export function TextField({
+  label,
+  hint,
+  error,
+  className,
+  ...props
+}: FieldProps & ComponentProps<'input'>) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <input
+        {...describe(id, { hint, error })}
+        className={cx(controlClass(error), className)}
+        {...props}
+      />
+    </Field>
+  );
+}
+
+export function PasswordField({
+  label,
+  hint,
+  error,
+  ...props
+}: FieldProps & ComponentProps<'input'>) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <div className="relative">
+        <input
+          {...describe(id, { hint, error })}
+          {...props}
+          type={visible ? 'text' : 'password'}
+          className={cx(controlClass(error), 'pr-12')}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible(!visible)}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-muted hover:text-ink"
+        >
+          <Icon size={20} aria-hidden />
+        </button>
+      </div>
+    </Field>
+  );
+}
+
+export function SelectField({
+  label,
+  hint,
+  error,
+  options,
+  placeholder,
+  ...props
+}: FieldProps &
+  ComponentProps<'select'> & {
+    options: { value: string | number; label: string }[];
+    placeholder?: string;
+  }) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <select {...describe(id, { hint, error })} className={controlClass(error)} {...props}>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+const notices = {
+  error: { Icon: CircleAlert, style: 'bg-danger-soft', icon: 'text-danger' },
+  success: { Icon: CircleCheck, style: 'bg-accent-soft', icon: 'text-accent' },
+  info: { Icon: Info, style: 'bg-sunken', icon: 'text-muted' },
+};
+export function Notice({
+  kind = 'info',
+  children,
+}: {
+  kind?: keyof typeof notices;
+  children: ReactNode;
+}) {
+  const { Icon, style, icon } = notices[kind];
+  return (
+    <div
+      role={kind === 'error' ? 'alert' : 'status'}
+      className={cx('flex gap-3 rounded-lg p-3', style)}
+    >
+      <Icon size={20} aria-hidden className={cx('mt-0.5 shrink-0', icon)} />
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/** A titled part of a page: description on the left, content on the right. */
+export function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid gap-x-12 gap-y-5 border-t border-line py-8 first-of-type:border-0 first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,32rem)]">
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {description && <p className="mt-1 text-muted">{description}</p>}
+      </div>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+export function ConfirmDialog({
+  trigger,
+  title,
+  description,
+  action,
+  onConfirm,
+}: {
+  trigger: ReactNode;
+  title: string;
+  description: string;
+  action: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog.Root>
+      <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-1/2 rounded-xl border border-line bg-surface p-6 shadow-xl">
+          <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
+          <AlertDialog.Description className="mt-2 text-muted">
+            {description}
+          </AlertDialog.Description>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <AlertDialog.Cancel asChild>
+              <Button variant="secondary">Cancel</Button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action asChild>
+              <Button variant="danger" onClick={onConfirm}>
+                {action}
+              </Button>
+            </AlertDialog.Action>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div role="status" className="grid place-items-center p-10 text-muted">
+      {label}…
+    </div>
+  );
+}
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+      <img src="/favicon.svg" alt="" className="size-8" />
+      Finora
+    </span>
+  );
+}

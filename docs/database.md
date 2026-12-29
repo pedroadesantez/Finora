@@ -1,0 +1,24 @@
+# Database
+
+Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/api/drizzle`. Never edit a migration that has been applied: generate a new one.
+
+| Table                   | Holds                                 | Rules worth knowing                                                |
+| ----------------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| `users`                 | People who can sign in                | Unique lowercase email; soft deletion                              |
+| `user_settings`         | Theme, formats, time zone, week start | One row per user                                                   |
+| `sessions`              | Signed-in devices                     | Token hash only; expired rows are purged hourly                    |
+| `auth_tokens`           | Emailed links                         | Token hash only; `used_at` makes them single-use                   |
+| `auth_throttles`        | Attempt counters                      | Hashed keys; purged hourly                                         |
+| `workspaces`            | A set of financial records            | One active personal workspace per user; soft deletion              |
+| `workspace_memberships` | Who may use a workspace, and as what  | Unique per person and workspace; at most one owner                 |
+| `audit_logs`            | Who changed what                      | Written in the same database transaction as the change; no secrets |
+
+Every financial table from Phase 2 on has a required `workspace_id`, an index that starts with it, and is only read through a checked membership.
+
+Planned tables by phase:
+
+- **2:** account_types, accounts, categories, transactions, transfers, exchange_rates
+- **3:** budgets, savings_goals, bills, subscriptions, notifications
+- **4:** investments, investment_transactions, assets, valuations, liabilities, loans, loan_repayments
+- **5:** businesses, customers, suppliers, invoices, invoice_lines, payments
+- **6 and 7:** workbooks, sheets, cells, workbook_versions, reports, documents

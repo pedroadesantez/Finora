@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans/wght.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Design tokens. Components use these names and never raw colours. */
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-positive: var(--positive);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --sunken: #f3f5f5;
+  --line: #dde2e2;
+  --control: #7f8a8b;
+  --ink: #14201f;
+  --muted: #546162;
+  --accent: #0b6469;
+  --accent-strong: #074b4f;
+  --accent-soft: #dff0ef;
+  --on-accent: #ffffff;
+  --danger: #b3261e;
+  --danger-soft: #fcebe9;
+  --on-danger: #ffffff;
+  --positive: #1a7146;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #101616;
+  --surface: #182020;
+  --sunken: #0b1010;
+  --line: #2b3636;
+  --control: #718080;
+  --ink: #e8eeed;
+  --muted: #a1afae;
+  --accent: #66c7c4;
+  --accent-strong: #8bdad7;
+  --accent-soft: #173a3b;
+  --on-accent: #062021;
+  --danger: #ff9b91;
+  --danger-soft: #3d1b18;
+  --on-danger: #2b0704;
+  --positive: #7fd3a6;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
