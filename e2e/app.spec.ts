@@ -1,6 +1,13 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { createUser, emailedLink, newEmail, PASSWORD, signIn } from './helpers';
+import {
+  createUser,
+  emailedLink,
+  expect,
+  inspect,
+  newEmail,
+  PASSWORD,
+  signIn,
+  test,
+} from './helpers';
 
 test('sign up, confirm, sign in, finish setup and sign out', async ({ page }) => {
   const email = newEmail();
@@ -139,16 +146,6 @@ test('explains when the server cannot be reached', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Could not reach Finora');
 });
 
-async function inspect(page: Page, name: string) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow, `${name} scrolls sideways`).toBe(0);
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map((v) => `${name}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
-  await page.screenshot({ path: `test-results/screens/${name}.png` });
-}
-
 for (const [device, viewport] of [
   ['desktop', { width: 1280, height: 800 }],
   ['phone', { width: 360, height: 740 }],
@@ -182,7 +179,14 @@ for (const [device, viewport] of [
         await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
       }
-      for (const tab of ['profile', 'preferences', 'workspace', 'security']) {
+      for (const tab of [
+        'profile',
+        'preferences',
+        'workspace',
+        'categories',
+        'exchange-rates',
+        'security',
+      ]) {
         await page.goto(`/settings/${tab}`);
         await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
         if (tab === 'security') await expect(page.getByText('This device')).toBeVisible();

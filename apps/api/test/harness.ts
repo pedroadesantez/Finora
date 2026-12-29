@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import type { InjectOptions } from 'fastify';
 import { inject } from 'vitest';
 import { buildApp } from '../src/app';
@@ -48,7 +49,12 @@ export async function createHarness(env: Record<string, string> = {}) {
         url: `/api/v1${path}`,
         remoteAddress,
         cookies,
-        headers: { 'x-finora-client': 'web', origin: ORIGIN, ...headers },
+        headers: {
+          'x-finora-client': 'web',
+          origin: ORIGIN,
+          ...(method === 'POST' && { 'idempotency-key': randomUUID() }),
+          ...headers,
+        },
         ...(payload && { payload }),
       });
       for (const cookie of response.cookies) {
@@ -65,6 +71,7 @@ export async function createHarness(env: Record<string, string> = {}) {
       get: (path: string) => request('GET', path),
       post: (path: string, body: object = {}, headers?: Record<string, string>) =>
         request('POST', path, body, headers),
+      put: (path: string, body: object) => request('PUT', path, body),
       patch: (path: string, body: object) => request('PATCH', path, body),
       delete: (path: string) => request('DELETE', path),
       cookies: () => cookies,
@@ -102,6 +109,53 @@ export async function createHarness(env: Record<string, string> = {}) {
       workspaceId: body.data.workspaces[0].id as string,
     };
   }
+  /** A signed-in person with shortcuts for recording money. Their main currency is EUR. */
+  async function ledger() {
+    const person = await signedInUser();
+    const at = (path: string) => `/workspaces/${person.workspaceId}${path}`;
+    const { browser } = person;
+    const must = async (work: ReturnType<typeof browser.post>) => {
+      const result = await work;
+      if (result.status !== 201) throw new Error(JSON.stringify(result.body));
+      return result.body.data;
+    };
+    const account = (change: object = {}) =>
+      must(
+        browser.post(at('/accounts'), {
+          name: 'Main',
+          type: 'checking',
+          currency: 'EUR',
+          openingBalance: '100.00',
+          openingDate: '2026-01-01',
+          ...change,
+        }),
+      );
+    const entry = (accountId: string, change: object = {}) => ({
+      kind: 'expense',
+      accountId,
+      amount: '10.00',
+      date: '2026-01-10',
+      description: 'Lunch',
+      ...change,
+    });
+    const record = (accountId: string, change: object = {}) =>
+      must(browser.post(at('/transactions'), entry(accountId, change)));
+    const move = (fromAccountId: string, toAccountId: string, change: object = {}) => ({
+      fromAccountId,
+      toAccountId,
+      amount: '25.00',
+      date: '2026-01-10',
+      description: 'Savings',
+      ...change,
+    });
+    const balance = async (id: string) =>
+      (await browser.get(at(`/accounts/${id}`))).body.data.balance as string;
+    const category = async (name: string) =>
+      (await browser.get(at('/categories'))).body.data.find(
+        (c: { name: string }) => c.name === name,
+      ).id as string;
+    return { ...person, at, account, entry, record, move, must, balance, category };
+  }
   const findUser = async (email: string) =>
     (await db.select().from(users).where(eq(users.email, email)))[0];
 
@@ -114,6 +168,7 @@ export async function createHarness(env: Record<string, string> = {}) {
     newEmail,
     signUpBody,
     signedInUser,
+    ledger,
     findUser,
     async close() {
       await app.close();

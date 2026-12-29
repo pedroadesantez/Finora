@@ -1,0 +1,322 @@
+import { negate, toMoney } from '@finora/finance';
+import {
+  createTransactionSchema,
+  listTransactionsSchema,
+  transactionSchema,
+  updateTransactionSchema,
+  versionQuerySchema,
+  type Transaction as TransactionView,
+} from '@finora/shared';
+import { and, asc, count, desc, eq, gte, ilike, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { z } from 'zod';
+import type { Queryable, Transaction } from '../db/client';
+import { accounts, categories, transactions } from '../db/schema';
+import { audit } from '../lib/audit';
+import { AppError, notFound } from '../lib/errors';
+import { created, inWorkspace, itemInWorkspace, noContent, ok, page } from '../lib/http';
+import { idempotencyHeader, once } from '../lib/idempotency';
+import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth';
+import {
+  checkCategory,
+  checkDate,
+  checkPrecision,
+  lockAccounts,
+  outdated,
+  todayFor,
+} from './ledger';
+
+const otherLeg = alias(transactions, 'other_leg');
+const otherAccount = alias(accounts, 'other_account');
+
+function select(db: Queryable, where: SQL | undefined) {
+  return db
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      accountName: accounts.name,
+      archivedAt: accounts.archivedAt,
+      categoryId: transactions.categoryId,
+      categoryName: categories.name,
+      transferId: transactions.transferId,
+      counterpartName: otherAccount.name,
+      kind: transactions.kind,
+      status: transactions.status,
+      date: transactions.occurredOn,
+      amount: transactions.amount,
+      currency: transactions.currency,
+      description: transactions.description,
+      notes: transactions.notes,
+      version: transactions.version,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .leftJoin(
+      otherLeg,
+      and(eq(otherLeg.transferId, transactions.transferId), ne(otherLeg.id, transactions.id)),
+    )
+    .leftJoin(otherAccount, eq(otherAccount.id, otherLeg.accountId))
+    .where(where)
+    .$dynamic();
+}
+type Row = Awaited<ReturnType<typeof select>>[number];
+const present = ({ archivedAt, ...row }: Row): TransactionView => ({
+  ...row,
+  accountArchived: archivedAt !== null,
+  amount: toMoney(row.amount, row.currency),
+});
+
+async function getOne(db: Queryable, workspaceId: string, id: string) {
+  const [row] = await select(
+    db,
+    and(
+      eq(transactions.id, id),
+      eq(transactions.workspaceId, workspaceId),
+      isNull(transactions.deletedAt),
+    ),
+  );
+  if (!row) throw notFound();
+  return present(row);
+}
+
+async function lockEntry(tx: Transaction, workspaceId: string, id: string, version: number) {
+  const [row] = await tx
+    .select()
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.id, id),
+        eq(transactions.workspaceId, workspaceId),
+        isNull(transactions.deletedAt),
+      ),
+    )
+    .for('update');
+  if (!row) throw notFound();
+  if (row.transferId) {
+    throw new AppError(
+      409,
+      'PART_OF_TRANSFER',
+      'This entry belongs to a transfer. Change the transfer instead.',
+    );
+  }
+  if (row.version !== version) throw outdated();
+  return row;
+}
+
+/** Applies every rule and returns the columns to store. */
+async function prepare(
+  tx: Transaction,
+  workspaceId: string,
+  today: string,
+  body: z.output<typeof createTransactionSchema>,
+  previous?: { accountId: string; categoryId: string | null },
+) {
+  const ids = [body.accountId, ...(previous ? [previous.accountId] : [])];
+  const use = await lockAccounts(tx, workspaceId, ids);
+  const account = use(body.accountId, 'accountId');
+  if (previous) use(previous.accountId, 'accountId');
+  checkPrecision('amount', body.amount, account.currency);
+  checkDate(body, today, [account]);
+  if (body.categoryId) {
+    await checkCategory(tx, workspaceId, body.categoryId, body.kind, previous?.categoryId);
+  }
+  const { date, amount, ...rest } = body;
+  return {
+    ...rest,
+    occurredOn: date,
+    amount: body.kind === 'expense' ? negate(amount) : amount,
+    currency: account.currency,
+  };
+}
+
+const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
+  const { db } = app;
+  app.addHook('preHandler', requireAuth);
+  const read = requireWorkspace('records:read');
+  const write = requireWorkspace('records:write');
+
+  app.get(
+    '/',
+    {
+      preHandler: read,
+      schema: {
+        tags: ['transactions'],
+        summary: 'Search transactions',
+        params: inWorkspace,
+        querystring: listTransactionsSchema,
+        response: page(transactionSchema),
+      },
+    },
+    async (request) => {
+      const { workspaceId } = currentWorkspace(request);
+      const q = request.query;
+      const where = and(
+        eq(transactions.workspaceId, workspaceId),
+        isNull(transactions.deletedAt),
+        q.accountId ? eq(transactions.accountId, q.accountId) : undefined,
+        q.categoryId === 'none'
+          ? and(isNull(transactions.categoryId), isNull(transactions.transferId))
+          : q.categoryId
+            ? eq(transactions.categoryId, q.categoryId)
+            : undefined,
+        q.kind && eq(transactions.kind, q.kind),
+        q.status && eq(transactions.status, q.status),
+        q.from ? gte(transactions.occurredOn, q.from) : undefined,
+        q.to ? lte(transactions.occurredOn, q.to) : undefined,
+        q.search
+          ? or(
+              ilike(transactions.description, likePattern(q.search)),
+              ilike(transactions.notes, likePattern(q.search)),
+            )
+          : undefined,
+      );
+      const direction = q.order === 'asc' ? asc : desc;
+      const column = q.sort === 'amount' ? transactions.amount : transactions.occurredOn;
+      const [rows, [total]] = await Promise.all([
+        select(db, where)
+          // The id breaks ties, so no entry repeats or goes missing between pages.
+          .orderBy(direction(column), direction(transactions.createdAt), direction(transactions.id))
+          .limit(q.pageSize)
+          .offset((q.page - 1) * q.pageSize),
+        db.select({ n: count() }).from(transactions).where(where),
+      ]);
+      return {
+        data: rows.map(present),
+        meta: { page: q.page, pageSize: q.pageSize, total: total!.n },
+      };
+    },
+  );
+
+  app.get(
+    '/:id',
+    {
+      preHandler: read,
+      schema: {
+        tags: ['transactions'],
+        summary: 'Get a transaction',
+        params: itemInWorkspace,
+        response: ok(transactionSchema),
+      },
+    },
+    async (request) => ({
+      data: await getOne(db, currentWorkspace(request).workspaceId, request.params.id),
+    }),
+  );
+
+  app.post(
+    '/',
+    {
+      preHandler: write,
+      schema: {
+        tags: ['transactions'],
+        summary: 'Record income, an expense or a refund',
+        params: inWorkspace,
+        headers: idempotencyHeader,
+        body: createTransactionSchema,
+        response: created(transactionSchema),
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, userId } = currentWorkspace(request);
+      const today = await todayFor(db, userId);
+      const id = await db.transaction((tx) =>
+        once(tx, request, workspaceId, async () => {
+          const values = await prepare(tx, workspaceId, today, request.body);
+          const [row] = await tx
+            .insert(transactions)
+            .values({ ...values, workspaceId, createdBy: userId })
+            .returning({ id: transactions.id });
+          await audit(tx, request, {
+            userId,
+            workspaceId,
+            action: 'transaction.created',
+            entityType: 'transaction',
+            entityId: row!.id,
+            metadata: request.body,
+          });
+          return row!.id;
+        }),
+      );
+      return reply.code(201).send({ data: await getOne(db, workspaceId, id) });
+    },
+  );
+
+  app.put(
+    '/:id',
+    {
+      preHandler: write,
+      schema: {
+        tags: ['transactions'],
+        summary: 'Edit a transaction',
+        params: itemInWorkspace,
+        body: updateTransactionSchema,
+        response: ok(transactionSchema),
+      },
+    },
+    async (request) => {
+      const { workspaceId, userId } = currentWorkspace(request);
+      const { id } = request.params;
+      const { version, ...body } = request.body;
+      const today = await todayFor(db, userId);
+      await db.transaction(async (tx) => {
+        const before = await lockEntry(tx, workspaceId, id, version);
+        const values = await prepare(tx, workspaceId, today, body, before);
+        await tx
+          .update(transactions)
+          .set({ ...values, version: version + 1 })
+          .where(eq(transactions.id, id));
+        const { accountId, categoryId, kind, status, occurredOn, amount, description } = before;
+        await audit(tx, request, {
+          userId,
+          workspaceId,
+          action: 'transaction.updated',
+          entityType: 'transaction',
+          entityId: id,
+          metadata: {
+            before: { accountId, categoryId, kind, status, date: occurredOn, amount, description },
+            after: body,
+          },
+        });
+      });
+      return { data: await getOne(db, workspaceId, id) };
+    },
+  );
+
+  app.delete(
+    '/:id',
+    {
+      preHandler: write,
+      schema: {
+        tags: ['transactions'],
+        summary: 'Delete a transaction',
+        params: itemInWorkspace,
+        querystring: versionQuerySchema,
+        response: noContent,
+      },
+    },
+    async (request, reply) => {
+      const { workspaceId, userId } = currentWorkspace(request);
+      const { id } = request.params;
+      await db.transaction(async (tx) => {
+        const row = await lockEntry(tx, workspaceId, id, request.query.version);
+        (await lockAccounts(tx, workspaceId, [row.accountId]))(row.accountId, 'accountId');
+        await tx
+          .update(transactions)
+          .set({ deletedAt: new Date(), version: row.version + 1 })
+          .where(eq(transactions.id, id));
+        await audit(tx, request, {
+          userId,
+          workspaceId,
+          action: 'transaction.deleted',
+          entityType: 'transaction',
+          entityId: id,
+        });
+      });
+      return reply.code(204).send(null);
+    },
+  );
+};

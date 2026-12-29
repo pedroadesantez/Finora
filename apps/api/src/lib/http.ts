@@ -1,4 +1,4 @@
-import { errorSchema } from '@finora/shared';
+import { errorSchema, pageMetaSchema } from '@finora/shared';
 import { z } from 'zod';
 
 /** Response schemas also act as an allow-list: fields that are not declared are never sent. */
@@ -11,3 +11,13 @@ export const accepted = {
   '4xx': errorSchema,
 };
 export const noContent = { 204: z.null().describe('Done'), '4xx': errorSchema };
+export const created = <T extends z.ZodType>(data: T) => ({
+  201: z.object({ data }),
+  '4xx': errorSchema,
+});
+export const page = <T extends z.ZodType>(item: T) => ({
+  200: z.object({ data: z.array(item), meta: pageMetaSchema }),
+  '4xx': errorSchema,
+});
+export const inWorkspace = z.object({ workspaceId: z.uuid() });
+export const itemInWorkspace = inWorkspace.extend({ id: z.uuid() });

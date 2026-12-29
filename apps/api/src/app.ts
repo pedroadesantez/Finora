@@ -18,7 +18,13 @@ import type { Config } from './config';
 import type { Database } from './db/client';
 import { AppError, notFound } from './lib/errors';
 import type { Mailer } from './lib/mailer';
+import { accountRoutes } from './modules/accounts';
 import { authRoutes } from './modules/auth';
+import { categoryRoutes } from './modules/categories';
+import { dashboardRoutes } from './modules/dashboard';
+import { exchangeRateRoutes } from './modules/exchange-rates';
+import { transactionRoutes } from './modules/transactions';
+import { transferRoutes } from './modules/transfers';
 import { userRoutes } from './modules/users';
 import { workspaceRoutes } from './modules/workspaces';
 import { authPlugin } from './plugins/auth';
@@ -151,6 +157,17 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
       await api.register(authRoutes(mailer), { prefix: '/auth' });
       await api.register(userRoutes, { prefix: '/users' });
       await api.register(workspaceRoutes, { prefix: '/workspaces' });
+      const records = {
+        accounts: accountRoutes,
+        categories: categoryRoutes,
+        transactions: transactionRoutes,
+        transfers: transferRoutes,
+        'exchange-rates': exchangeRateRoutes,
+        dashboard: dashboardRoutes,
+      };
+      for (const [path, routes] of Object.entries(records)) {
+        await api.register(routes, { prefix: `/workspaces/:workspaceId/${path}` });
+      }
     },
     { prefix: '/api/v1' },
   );

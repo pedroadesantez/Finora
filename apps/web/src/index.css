@@ -21,6 +21,8 @@
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
   --color-positive: var(--positive);
+  --color-chart-in: var(--chart-in);
+  --color-chart-out: var(--chart-out);
 }
 
 :root {
@@ -40,6 +42,9 @@
   --danger-soft: #fcebe9;
   --on-danger: #ffffff;
   --positive: #1a7146;
+  /* Checked for contrast and color blindness against each surface. */
+  --chart-in: #00908c;
+  --chart-out: #c8641b;
 }
 
 [data-theme='dark'] {
@@ -59,6 +64,8 @@
   --danger-soft: #3d1b18;
   --on-danger: #2b0704;
   --positive: #7fd3a6;
+  --chart-in: #2ba5a0;
+  --chart-out: #d9772f;
 }
 
 @layer base {

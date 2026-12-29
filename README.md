@@ -1,6 +1,6 @@
 # Finora
 
-Personal and business finances in one place. Phase 1 (foundation) is built: accounts for people, sign-in, profile, settings, personal workspaces and the app shell. Financial records start in Phase 2. See [the roadmap](docs/architecture.md#roadmap).
+Personal and business finances in one place. Built so far: sign-in, profile, settings and personal workspaces (phase 1), and accounts, transactions, transfers, categories, exchange rates and the overview (phase 2). See [the roadmap](docs/architecture.md#roadmap).
 
 ## Set up
 

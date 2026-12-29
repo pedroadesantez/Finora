@@ -24,6 +24,7 @@ import { accepted, noContent, ok } from '../lib/http';
 import type { Mailer } from '../lib/mailer';
 import { clear, consume, type Limit } from '../lib/throttle';
 import { clearSessionCookie, currentUser, requireAuth, startSession } from '../plugins/auth';
+import { addDefaultCategories } from './categories';
 import { getAccountContext } from './account-context';
 
 type Purpose = 'verify_email' | 'reset_password';
@@ -151,6 +152,7 @@ export const authRoutes =
           await tx
             .insert(workspaceMemberships)
             .values({ workspaceId: workspace!.id, userId: user.id, role: 'owner' });
+          await addDefaultCategories(tx, workspace!.id);
           await audit(tx, request, {
             userId: user.id,
             workspaceId: workspace!.id,

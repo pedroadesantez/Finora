@@ -38,6 +38,8 @@ const tabs = [
   ['profile', 'Profile'],
   ['preferences', 'Preferences'],
   ['workspace', 'Workspace'],
+  ['categories', 'Categories'],
+  ['exchange-rates', 'Exchange rates'],
   ['security', 'Security'],
 ] as const;
 
@@ -47,7 +49,7 @@ export function SettingsLayout() {
       <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
       <nav
         aria-label="Settings"
-        className="mt-5 mb-8 flex justify-between overflow-x-auto border-b sm:justify-start sm:gap-1 border-line"
+        className="mt-5 mb-8 grid grid-cols-3 border-b border-line sm:flex sm:gap-1"
       >
         {tabs.map(([path, label]) => (
           <NavLink
@@ -55,7 +57,7 @@ export function SettingsLayout() {
             to={path}
             className={({ isActive }) =>
               cx(
-                '-outline-offset-2 border-b-2 px-0.5 py-2.5 text-[15px] font-medium sm:px-3 sm:text-base',
+                '-outline-offset-2 border-b-2 px-1 py-2.5 text-center text-[15px] font-medium sm:px-3 sm:text-base',
                 isActive
                   ? 'border-accent text-ink'
                   : 'border-transparent text-muted hover:text-ink',

@@ -1,17 +1,18 @@
 # Architecture
 
-| Part              | Role                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| `packages/shared` | Zod schemas, currency and country codes, and the permission matrix, used by the API and web |
-| `apps/api`        | Fastify REST API under `/api/v1`, with Drizzle and PostgreSQL                               |
-| `apps/web`        | React app: `app` (routes, layout), `components` (design system), `features` (pages), `lib`  |
-| `e2e`             | Browser tests against the production build                                                  |
+| Part               | Role                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `packages/shared`  | Zod schemas, currency and country codes, and the permission matrix, used by the API and web |
+| `packages/finance` | Money calculations: decimals, conversion, cash flow, totals. No database or interface code  |
+| `apps/api`         | Fastify REST API under `/api/v1`, with Drizzle and PostgreSQL                               |
+| `apps/web`         | React app: `app` (routes, layout), `components` (design system), `features` (pages), `lib`  |
+| `e2e`              | Browser tests against the production build                                                  |
 
 The browser reaches the API on its own origin: through the Vite proxy in development, and by the API serving the built app (`WEB_DIST`) or a reverse proxy in production.
 
 ## API conventions
 
-- Success is `{ data }`. Errors are `{ error: { code, message, fields? } }`.
+- Success is `{ data }`, and lists in pages add `meta: { page, pageSize, total }`. Errors are `{ error: { code, message, fields? } }`.
 - Response schemas are allow-lists: a field that is not declared is never sent.
 - `401` no session, `403` role too low, `404` missing or not yours, `422` invalid input, `429` too many requests.
 
@@ -37,14 +38,27 @@ The browser reaches the API on its own origin: through the Vite proxy in develop
 
 Member management and workspace deletion have permissions but no routes yet.
 
-## Money rules, from Phase 2
+## Money rules
 
-- Amounts are `NUMERIC(19,4)` in PostgreSQL, decimal.js in code and strings in JSON. Never floats.
-- Balance = opening balance + posted transactions. Pending ones are shown separately.
-- A transfer is two linked entries in one database transaction and counts as neither income nor expense.
-- A refund reduces spending in its original category.
-- Entries keep their original currency. Combined totals use the dated exchange rate and flag missing ones.
-- Changing a workspace's main currency must re-convert totals and never rewrite recorded amounts.
+- Amounts are `NUMERIC(19,4)` in PostgreSQL, decimal.js in code and strings in JSON. Never floats; only chart pixels use them.
+- **Balance** = opening balance + posted entries. It is calculated on every read and never stored, so it cannot drift.
+- **Pending** entries are shown apart and are in no balance or total. A posted entry cannot have a future date.
+- **Opening date:** entries before it are refused, because the opening balance already includes them.
+- **Transfers** are two linked entries written together, and count as neither income nor expense. Across currencies both amounts are recorded; within one currency they must match, and a fee is a separate expense.
+- **Refunds** lower expenses in their category. They are not income.
+- **Liabilities** (credit cards) have a negative balance while money is owed. The overview shows money held and money owed separately.
+- **Conversion** uses the latest rate on or before a date: the entry's own date for cash flow, today for balances. A rate entered the other way round is inverted. Rates are entered by hand.
+- **A missing rate** is never treated as zero or 1:1. The amount is left out and the overview says which currency is affected.
+- **Rounding** is half up, to the currency's decimals, after adding up. Net cash flow is income minus expenses as shown.
+- **Main currency:** changing it converts totals again and never rewrites recorded amounts.
+
+### Changing records safely
+
+- Creating a transaction or transfer needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
+- Edits and deletions name the `version` they started from. If the record has changed since, they get `409 VERSION_CONFLICT`.
+- Writing an entry locks its accounts, so an account cannot be archived or deleted at the same moment.
+- Only an account with a zero balance and nothing pending can be archived. Its entries are then frozen until it is restored.
+- An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted.
 
 ## Adding a module
 
@@ -56,7 +70,7 @@ Member management and workspace deletion have permissions but no routes yet.
 ## Roadmap
 
 1. **Foundation: built**
-2. Financial core
+2. **Financial core: built**
 3. Planning
 4. Assets and liabilities
 5. Business

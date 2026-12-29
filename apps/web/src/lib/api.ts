@@ -1,4 +1,4 @@
-import type { ApiErrorBody } from '@finora/shared';
+import type { ApiErrorBody, PageMeta } from '@finora/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -17,16 +17,24 @@ export const setUnauthenticatedHandler = (handler: () => void) => {
   onUnauthenticated = handler;
 };
 
-export async function api<T = void>(
+interface Options {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  /** Sent when creating money records, so a repeated submission is recorded once. */
+  idempotencyKey?: string;
+}
+
+async function request(
   path: string,
-  { method = 'GET', body }: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
-): Promise<T> {
+  { method = 'GET', body, idempotencyKey }: Options = {},
+): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       headers: {
         'x-finora-client': 'web',
+        ...(idempotencyKey && { 'idempotency-key': idempotencyKey }),
         ...(body !== undefined && { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -38,7 +46,7 @@ export async function api<T = void>(
       'Could not reach Finora. Check your connection and try again.',
     );
   }
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return undefined;
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = (json as ApiErrorBody | null)?.error;
@@ -50,5 +58,13 @@ export async function api<T = void>(
       error?.fields,
     );
   }
-  return (json as { data: T }).data;
+  return json;
 }
+
+export async function api<T = void>(path: string, options?: Options) {
+  return ((await request(path, options)) as { data: T } | undefined)?.data as T;
+}
+
+/** For lists that come in pages. */
+export const apiPage = async <T>(path: string) =>
+  (await request(path)) as { data: T[]; meta: PageMeta };

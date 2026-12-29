@@ -1,5 +1,5 @@
-import { CircleAlert, CircleCheck, Eye, EyeOff, Info } from 'lucide-react';
-import { AlertDialog } from 'radix-ui';
+import { CircleAlert, CircleCheck, Eye, EyeOff, Info, X } from 'lucide-react';
+import { AlertDialog, Dialog } from 'radix-ui';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { cx } from '../lib/util';
 
@@ -258,5 +258,102 @@ export function Logo() {
       <img src="/favicon.svg" alt="" className="size-8" />
       Finora
     </span>
+  );
+}
+
+/** A form or details beside the page. Its content is created again each time it opens. */
+export function Drawer({
+  trigger,
+  title,
+  children,
+}: {
+  trigger: ReactNode;
+  title: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/50" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          // A stray click outside must not throw away a half-filled form.
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
+          className="fixed inset-y-0 right-0 z-30 w-full max-w-lg overflow-y-auto bg-canvas p-5 shadow-xl sm:p-8"
+        >
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <Dialog.Title className="text-2xl font-semibold tracking-tight">{title}</Dialog.Title>
+            <Dialog.Close
+              aria-label="Close"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:text-ink"
+            >
+              <X aria-hidden />
+            </Dialog.Close>
+          </div>
+          {children(() => setOpen(false))}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  ...props
+}: FieldProps & ComponentProps<'textarea'>) {
+  const id = useId();
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <textarea
+        {...describe(id, { hint, error })}
+        className={cx(controlClass(error), 'py-2')}
+        rows={3}
+        {...props}
+      />
+    </Field>
+  );
+}
+
+export function EmptyState({
+  title,
+  text,
+  action,
+}: {
+  title: string;
+  text: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="max-w-lg py-8">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      <p className="mt-1 mb-5 text-muted">{text}</p>
+      {action}
+    </div>
+  );
+}
+
+export function LoadError({ error, retry }: { error: Error; retry: () => unknown }) {
+  return (
+    <Notice kind="error">
+      {error.message}{' '}
+      <button type="button" className="font-semibold underline" onClick={() => retry()}>
+        Try again
+      </button>
+    </Notice>
+  );
+}
+
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <title>{`${title} · Finora`}</title>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      {action}
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { House, LogOut, Menu, Settings, X } from 'lucide-react';
+import { ArrowLeftRight, House, LogOut, Menu, Settings, Wallet, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
@@ -12,6 +12,8 @@ import { cx } from '../lib/util';
 // Each module adds its entry here when it works end to end.
 const navigation = [
   { to: '/', label: 'Home', Icon: House, end: true },
+  { to: '/transactions', label: 'Transactions', Icon: ArrowLeftRight, end: false },
+  { to: '/accounts', label: 'Accounts', Icon: Wallet, end: false },
   { to: '/settings', label: 'Settings', Icon: Settings, end: false },
 ];
 

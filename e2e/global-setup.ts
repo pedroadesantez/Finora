@@ -25,6 +25,8 @@ export default async function setup() {
       WEB_DIST: resolve('apps/web/dist'),
       OUTBOX_DIR: OUTBOX,
       SMTP_URL: '',
+      // Lets each test present its own address. See helpers.ts.
+      TRUST_PROXY_HOPS: '1',
       LOG_LEVEL: 'error',
     },
   });

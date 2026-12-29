@@ -5,7 +5,15 @@ import { auditLogs } from '../db/schema';
 interface Entry {
   userId: string;
   action: string;
-  entityType: 'user' | 'session' | 'workspace';
+  entityType:
+    | 'user'
+    | 'session'
+    | 'workspace'
+    | 'account'
+    | 'category'
+    | 'transaction'
+    | 'transfer'
+    | 'exchange_rate';
   entityId?: string;
   workspaceId?: string;
   /** Names of changed fields and similar context. Never put secrets here. */

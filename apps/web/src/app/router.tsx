@@ -10,7 +10,10 @@ import {
   SignUpPage,
   VerifyEmailPage,
 } from '../features/auth';
+import { AccountsPage } from '../features/accounts';
+import { CategoriesPage, ExchangeRatesPage } from '../features/lists';
 import { HomePage } from '../features/home';
+import { TransactionsPage } from '../features/transactions';
 import {
   PreferencesPage,
   ProfilePage,
@@ -81,6 +84,8 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'transactions', element: <TransactionsPage /> },
+          { path: 'accounts', element: <AccountsPage /> },
           {
             path: 'settings',
             element: <SettingsLayout />,
@@ -89,6 +94,8 @@ export const router = createBrowserRouter([
               { path: 'profile', element: <ProfilePage /> },
               { path: 'preferences', element: <PreferencesPage /> },
               { path: 'workspace', element: <WorkspacePage /> },
+              { path: 'categories', element: <CategoriesPage /> },
+              { path: 'exchange-rates', element: <ExchangeRatesPage /> },
               { path: 'security', element: <SecurityPage /> },
             ],
           },

@@ -11,6 +11,7 @@ import {
   users,
   workspaceMemberships,
   workspaces,
+  idempotencyKeys,
 } from '../db/schema';
 import { newToken, sha256 } from '../lib/crypto';
 import { forbidden, notFound, unauthenticated } from '../lib/errors';
@@ -134,7 +135,7 @@ export const requireWorkspace = (permission: Permission) =>
     request.membership = membership;
   };
 
-/** Removes sign-in data that can no longer be used. Called on a timer by the server. */
+/** Removes sign-in data and request keys that can no longer be used. Called on a timer by the server. */
 export async function purgeExpired(db: Database) {
   const now = new Date();
   await db
@@ -146,6 +147,9 @@ export async function purgeExpired(db: Database) {
       ),
     );
   await db.delete(authTokens).where(lt(authTokens.expiresAt, now));
+  await db
+    .delete(idempotencyKeys)
+    .where(lt(idempotencyKeys.createdAt, new Date(now.getTime() - 7 * DAY)));
   await db.delete(authThrottles).where(lt(authThrottles.resetsAt, now));
 }
 
@@ -153,3 +157,9 @@ export const authPlugin = fp(async (app) => {
   app.decorateRequest('auth', null);
   app.decorateRequest('membership', null);
 });
+
+/** For handlers behind requireWorkspace. */
+export function currentWorkspace(request: FastifyRequest) {
+  if (!request.membership) throw notFound();
+  return { ...request.membership, ...currentUser(request) };
+}
