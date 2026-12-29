@@ -86,6 +86,18 @@ Member management has a permission but no routes yet. The personal workspace can
 - **Net worth** of a business adds unpaid invoices to customers and takes off unpaid ones from suppliers. Void invoices are left out of past months too.
 - Invoices are not certified for any tax authority.
 
+## Spreadsheets
+
+- **Engine:** formulas, formatting and Excel files are handled by [IronCalc](https://www.ironcalc.com) (MIT or Apache 2.0), which runs as WebAssembly in the browser and is loaded only when a workbook opens. The grid is ours: `features/sheet-grid.tsx` draws only the cells on screen. The content security policy therefore allows `'wasm-unsafe-eval'`, which permits WebAssembly but not JavaScript `eval`. Its licence is served at `/licenses/ironcalc.txt`.
+- **Storage:** a workbook is one Excel file (.xlsx) in the database, so it stays readable without Finora. The server checks its size and that it looks like an Excel file, but never opens it.
+- **Records are read only.** "Add records" makes a sheet with a reserved name, such as `Finora Transactions`, and fills it from `GET /workbooks/records`. It is filled again each time the workbook opens, and with Refresh. Nothing in a sheet is ever sent back to accounts or transactions.
+- A missing exchange rate leaves an empty cell. Record sheets hold up to 20,000 rows, the newest ones, and say so when rows were left out.
+- Spreadsheet arithmetic uses ordinary floating-point numbers, as Excel does. The exact decimal rules above apply to the app's own totals, not to formulas.
+- **Text stays text:** descriptions, CSV cells and names from records are never run as formulas. CSV downloads put an apostrophe before text that another program might run.
+- **Saving:** changes are saved 1.5 seconds after the last one, naming the version they started from. If someone else saved first, nothing is overwritten: the person can download their copy and open the latest one. Two people cannot edit at the same moment.
+- **Versions:** while someone works, the previous content is kept every ten minutes (the last 50), plus up to 100 named versions. Restoring keeps the present content first.
+- Limits: 5 MB per workbook, 200 workbooks and 500 MB per workspace. Charts, images and macros in imported files are left out.
+
 ### Changing records safely
 
 - Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
@@ -109,7 +121,7 @@ Member management has a permission but no routes yet. The personal workspace can
 3. **Planning: built**
 4. **Assets and liabilities: built**
 5. **Business: built**
-6. Spreadsheet
+6. **Spreadsheets: built**
 7. Reports
 8. AI and automation
 9. Security and optimization

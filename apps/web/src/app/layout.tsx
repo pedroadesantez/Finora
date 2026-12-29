@@ -16,6 +16,7 @@ import {
   Scale,
   Settings,
   ShoppingCart,
+  Table2,
   Users,
   Wallet,
   X,
@@ -55,6 +56,7 @@ const navigation: {
   { to: '/investments', label: 'Investments', Icon: ChartLine, end: false },
   { to: '/assets', label: 'Assets', Icon: Car, end: false },
   { to: '/loans', label: 'Loans', Icon: Landmark, end: false },
+  { to: '/workbooks', label: 'Spreadsheets', Icon: Table2, end: false },
   { to: '/notifications', label: 'Notifications', Icon: Bell, end: false },
   { to: '/settings', label: 'Settings', Icon: Settings, end: false },
 ];

@@ -26,6 +26,7 @@ import {
   type NotificationList,
   type Transaction,
   type Transfer,
+  type Workbook,
 } from '@finora/shared';
 import { keepPreviousData, queryOptions, useQueryClient } from '@tanstack/react-query';
 import { api, apiPage } from './api';
@@ -114,6 +115,7 @@ export const invoicesQuery = (id: string, search: string) =>
   });
 export const invoiceQuery = (id: string, invoiceId: string) =>
   one<Invoice>(id, 'invoices', invoiceId);
+export const workbooksQuery = (id: string) => list<Workbook>(id, 'workbooks');
 export const netWorthQuery = (id: string) => one<NetWorth>(id, 'net-worth');
 export const notificationsQuery = (id: string) =>
   queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });

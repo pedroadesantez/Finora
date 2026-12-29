@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   char,
+  customType,
   check,
   date,
   foreignKey,
@@ -1027,5 +1028,59 @@ export const invoicePayments = pgTable(
     index('invoice_payments_invoice_idx').on(t.invoiceId),
     uniqueIndex('invoice_payments_transaction_key').on(t.transactionId),
     check('invoice_payments_positive', sql`${t.amount} > 0`),
+  ],
+);
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+/** Spreadsheets. The content is a standard Excel file, so it does not depend on one library. */
+export const workbooks = pgTable(
+  'workbooks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    content: bytes('content').notNull(),
+    size: integer('size').notNull(),
+    version: version(),
+    createdBy: createdBy(),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    /** Last change of the content. */
+    contentAt: at('content_at').notNull().defaultNow(),
+    updatedAt: updatedAt(),
+    deletedAt: at('deleted_at'),
+  },
+  (t) => [
+    unique('workbooks_identity').on(t.id, t.workspaceId),
+    index('workbooks_workspace_idx').on(t.workspaceId),
+    check('workbooks_size', sql`${t.size} = octet_length(${t.content}) and ${t.size} <= 5242880`),
+  ],
+);
+
+/** Earlier states of a workbook. */
+export const workbookVersions = pgTable(
+  'workbook_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    workbookId: uuid('workbook_id').notNull(),
+    /** Null when Finora kept this copy by itself. */
+    name: text('name'),
+    content: bytes('content').notNull(),
+    size: integer('size').notNull(),
+    /** When and by whom this content was written. */
+    savedAt: at('saved_at').notNull(),
+    savedBy: uuid('saved_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'workbook_versions_workbook_fk',
+      columns: [t.workbookId, t.workspaceId],
+      foreignColumns: [workbooks.id, workbooks.workspaceId],
+    }),
+    index('workbook_versions_workbook_idx').on(t.workbookId, t.savedAt),
+    index('workbook_versions_workspace_idx').on(t.workspaceId),
+    check('workbook_versions_size', sql`${t.size} = octet_length(${t.content})`),
   ],
 );

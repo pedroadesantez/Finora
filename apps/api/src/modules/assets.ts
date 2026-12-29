@@ -55,7 +55,7 @@ export async function loadAssets(db: Queryable, workspaceId: string, id?: string
   }));
 }
 
-function present(row: Awaited<ReturnType<typeof loadAssets>>[number]): Asset {
+export function present(row: Awaited<ReturnType<typeof loadAssets>>[number]): Asset {
   const money = (amount: string) => toMoney(amount, row.currency);
   const value = money(assetValue(row, row.valuations, '9999-12-31'));
   const cost = money(row.cost);

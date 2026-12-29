@@ -38,6 +38,7 @@ import { notificationRoutes } from './modules/notifications';
 import { transactionRoutes } from './modules/transactions';
 import { transferRoutes } from './modules/transfers';
 import { userRoutes } from './modules/users';
+import { workbookRoutes } from './modules/workbooks';
 import { workspaceRoutes } from './modules/workspaces';
 import { authPlugin } from './plugins/auth';
 
@@ -107,7 +108,8 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // The formula engine is WebAssembly. This does not allow eval of JavaScript.
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         // Radix sets inline styles for positioning and scroll locking.
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:'],
@@ -188,6 +190,7 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
         business: businessRoutes,
         contacts: contactRoutes,
         invoices: invoiceRoutes,
+        workbooks: workbookRoutes,
       };
       for (const [path, routes] of Object.entries(records)) {
         await api.register(routes, { prefix: `/workspaces/:workspaceId/${path}` });

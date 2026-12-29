@@ -72,7 +72,7 @@ export function owedOn(loan: LoadedLoan, until?: string) {
   return owed;
 }
 
-function present(loan: LoadedLoan): Loan {
+export function present(loan: LoadedLoan): Loan {
   const { currency, yearlyRate, monthlyPayment } = loan;
   const owed = owedOn(loan);
   // Everything ever borrowed, so that borrowing more does not look like a repayment undone.

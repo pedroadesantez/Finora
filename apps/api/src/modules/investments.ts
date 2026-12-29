@@ -86,7 +86,7 @@ export function follow(investment: { id: string; events: InvestmentEvent[] }, un
   return result;
 }
 
-function present(row: Awaited<ReturnType<typeof loadInvestments>>[number]): Investment {
+export function present(row: Awaited<ReturnType<typeof loadInvestments>>[number]): Investment {
   const state = follow(row);
   const value = toMoney(state.value, row.currency);
   const cost = toMoney(state.cost, row.currency);

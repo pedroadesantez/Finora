@@ -36,6 +36,8 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 | `invoices`                | Invoices to customers and from suppliers         | Totals are stored with the lines they come from; `parties` is a copy from the day of issue |
 | `invoice_lines`           | What was sold or bought                          | Replaced as a whole on every edit                                                          |
 | `invoice_payments`        | Full or partial payments                         | `transaction_id` links the account entry, if any                                           |
+| `workbooks`               | Spreadsheets                                     | One Excel file per row, in `content`; soft-deleted                                         |
+| `workbook_versions`       | Earlier content of a workbook                    | No name means Finora kept it by itself; only the last 50 of those stay                     |
 | `idempotency_keys`        | Create requests already handled                  | Purged after a week                                                                        |
 
 Every financial table has a required `workspace_id` and is only read through a checked membership. The foreign keys of `transactions` include the workspace, so the database itself refuses an entry that points at another workspace's account, category or transfer.
@@ -44,4 +46,4 @@ Every financial table has a required `workspace_id` and is only read through a c
 
 Planned tables by phase:
 
-- **6 and 7:** workbooks, sheets, cells, workbook_versions, reports, documents
+- **7:** reports, documents

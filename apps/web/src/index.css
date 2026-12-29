@@ -23,6 +23,10 @@
   --color-positive: var(--positive);
   --color-chart-in: var(--chart-in);
   --color-chart-out: var(--chart-out);
+  --color-sheet: var(--sheet);
+  --color-sheet-ink: var(--sheet-ink);
+  --color-sheet-line: var(--sheet-line);
+  --color-sheet-accent: var(--sheet-accent);
 }
 
 :root {
@@ -45,6 +49,11 @@
   /* Checked for contrast and color blindness against each surface. */
   --chart-in: #00908c;
   --chart-out: #c8641b;
+  /* Cells are paper in both themes, so colours from Excel files stay readable. */
+  --sheet: #ffffff;
+  --sheet-ink: #14201f;
+  --sheet-line: #dde2e2;
+  --sheet-accent: #0b6469;
 }
 
 [data-theme='dark'] {

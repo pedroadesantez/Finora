@@ -47,6 +47,7 @@ it('upgrades from every earlier phase and keeps the records', async () => {
       select workspace_id, id, 'EUR', 'expense', 'posted', -40, '2026-01-02', 'Market' from a`);
     await migrateTo(3);
     await migrateTo(4);
+    await migrateTo(5);
     await runMigrations(url, migrationsFolder);
     await runMigrations(url, migrationsFolder);
     const entries = await client.query(

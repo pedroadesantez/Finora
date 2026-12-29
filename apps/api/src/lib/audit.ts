@@ -22,7 +22,8 @@ interface Entry {
     | 'loan'
     | 'business'
     | 'contact'
-    | 'invoice';
+    | 'invoice'
+    | 'workbook';
   entityId?: string;
   workspaceId?: string;
   /** Names of changed fields and similar context. Never put secrets here. */
