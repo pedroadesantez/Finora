@@ -6,6 +6,7 @@ export const PERIODS = {
   quarter: 'This quarter',
   lastQuarter: 'Last quarter',
   year: 'This year',
+  lastYear: 'Last year',
 };
 export type Period = keyof typeof PERIODS;
 /** First and last day of a period, for the calendar month (YYYY-MM) that today is in. */
@@ -26,6 +27,8 @@ export function periodDates(period: Period, month: string) {
       return quarter(back(index % 3));
     case 'lastQuarter':
       return quarter(back((index % 3) + 3));
+    case 'lastYear':
+      return { from: `${Number(year) - 1}-01-01`, to: `${Number(year) - 1}-12-31` };
     case 'year':
       return { from: `${year}-01-01`, to: `${year}-12-31` };
   }

@@ -38,6 +38,7 @@ import { notificationRoutes } from './modules/notifications';
 import { transactionRoutes } from './modules/transactions';
 import { transferRoutes } from './modules/transfers';
 import { userRoutes } from './modules/users';
+import { reportRoutes } from './modules/reports';
 import { workbookRoutes } from './modules/workbooks';
 import { workspaceRoutes } from './modules/workspaces';
 import { authPlugin } from './plugins/auth';
@@ -190,6 +191,7 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
         business: businessRoutes,
         contacts: contactRoutes,
         invoices: invoiceRoutes,
+        reports: reportRoutes,
         workbooks: workbookRoutes,
       };
       for (const [path, routes] of Object.entries(records)) {

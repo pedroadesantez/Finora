@@ -80,9 +80,12 @@ export const formatDate = (
   new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   );
+/** A month, or a whole year when only that is given. */
 export const formatMonth = (month: string, locale: string, style: 'long' | 'short' = 'long') =>
-  formatDate(
-    `${month}-01`,
-    locale,
-    style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' },
-  );
+  month.length === 4
+    ? month
+    : formatDate(
+        `${month}-01`,
+        locale,
+        style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' },
+      );

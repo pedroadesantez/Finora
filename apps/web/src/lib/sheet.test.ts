@@ -4,7 +4,15 @@ import { createRequire } from 'node:module';
 import type { RecordTable } from '@finora/shared';
 import { initSync } from '@ironcalc/wasm-xlsx';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { fillRecords, newModel, openXlsx, pasteText, sheetNames, usedSize } from './engine';
+import {
+  fillRecords,
+  newModel,
+  openXlsx,
+  pasteRows,
+  pasteText,
+  sheetNames,
+  usedSize,
+} from './engine';
 import {
   cellInput,
   columnName,
@@ -138,6 +146,19 @@ describe('records in sheets', () => {
       expect(again.getCellContent(0, 1, 1)).toBe('mine');
     });
   }
+  it('keeps every row when rows have different lengths', () => {
+    const model = newModel('en', 'UTC');
+    pasteText(model, 0, cell(1, 1), 'Title\n\na\tb\tc\nd\te', 'en-US');
+    const read = [1, 2, 3, 4].map((r) => [1, 2, 3].map((c) => model.getCellContent(0, r, c)));
+    expect(read).toEqual([
+      ['Title', '', ''],
+      ['', '', ''],
+      ['a', 'b', 'c'],
+      ['d', 'e', ''],
+    ]);
+    pasteRows(model, 0, 1, 1, csvCells('My bank\nDay,Amount\n2026-01-31,5,extra', 'en'));
+    expect(model.getCellContent(0, 3, 3)).toBe('extra');
+  });
   it('pastes text from other programs at the chosen cell', () => {
     const model = newModel('en', 'UTC');
     pasteText(model, 0, cell(2, 2), 'a\t1.5\r\n"x\ny"\t=C2*2\r\n', 'en-US');

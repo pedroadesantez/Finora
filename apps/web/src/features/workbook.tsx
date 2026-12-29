@@ -46,6 +46,7 @@ import {
   sheetNames,
   usedSize,
 } from '../lib/engine';
+import { download, fileName, XLSX } from '../lib/files';
 import { useRefreshRecords, useWorkspace, workbooksQuery } from '../lib/records';
 import {
   cellInput,
@@ -74,17 +75,6 @@ const labels: Record<RecordTableKey, string> = {
   loans: 'Loans',
   invoices: 'Invoices',
 };
-
-function download(name: string, type: string, data: BlobPart) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // The browser has started the download by then.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-const fileName = (name: string) => name.replace(/[\\/:*?"<>|]/g, '-').trim() || 'workbook';
 
 type SaveState = 'saved' | 'waiting' | 'saving' | 'failed' | 'conflict';
 const saveText: Record<SaveState, string> = {
@@ -1045,11 +1035,7 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
     download(`${fileName(name)} - ${fileName(sheetName)}.csv`, 'text/csv', toCsv(cells));
   };
   const exportExcel = () =>
-    download(
-      `${fileName(name)}.xlsx`,
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      model.toXlsx() as Uint8Array<ArrayBuffer>,
-    );
+    download(`${fileName(name)}.xlsx`, XLSX, model.toXlsx() as Uint8Array<ArrayBuffer>);
   const saveVersion = async (versionName: string) => {
     if (!(await save.flush())) throw new Error('Your last changes are not saved yet. Try again.');
     await api(`${path}/versions`, {

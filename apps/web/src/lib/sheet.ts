@@ -44,7 +44,7 @@ export function rangeName(range: Range) {
   return row === toRow && column === toColumn ? first : `${first}:${columnName(toColumn)}${toRow}`;
 }
 
-const asText = (text: string) => `'${text}`;
+export const asText = (text: string) => `'${text}`;
 /** Words are text anyway, so they need no mark. Anything that could mean something else gets one. */
 const marked = (text: string) =>
   /^\p{L}[^=]*$/u.test(text) && !/^(true|false)$/i.test(text) ? text : asText(text);
@@ -59,9 +59,16 @@ export function cellInput(text: string, locale: string) {
 }
 
 const quoted = (text: string) => `"${text.replaceAll('"', '""')}"`;
-/** Rows as tab-separated text, the form the engine pastes. */
-export const toTsv = (rows: string[][]) =>
-  rows.map((row) => (row.length > 0 ? row.map(quoted).join('\t') : '""')).join('\n');
+/**
+ * Rows as tab-separated text, the form the engine pastes. Every row gets the same number of cells,
+ * because the engine silently drops rows that have more or fewer than the first one.
+ */
+export function toTsv(rows: string[][]) {
+  const width = rows.reduce((most, row) => Math.max(most, row.length), 1);
+  return rows
+    .map((row) => Array.from({ length: width }, (_, i) => quoted(row[i] ?? '')).join('\t'))
+    .join('\n');
+}
 
 /** Reads separated text with quotes. Without a separator it finds out which one is used. */
 export function parseSeparated(source: string, separator?: string) {

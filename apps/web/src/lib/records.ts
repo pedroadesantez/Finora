@@ -24,6 +24,8 @@ import {
   type ExchangeRate,
   type Goal,
   type NotificationList,
+  type Report,
+  type ReportKind,
   type Transaction,
   type Transfer,
   type Workbook,
@@ -116,6 +118,11 @@ export const invoicesQuery = (id: string, search: string) =>
 export const invoiceQuery = (id: string, invoiceId: string) =>
   one<Invoice>(id, 'invoices', invoiceId);
 export const workbooksQuery = (id: string) => list<Workbook>(id, 'workbooks');
+export const reportQuery = (id: string, kind: ReportKind, from: string, to: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'reports', kind, from, to],
+    queryFn: () => api<Report>(`/workspaces/${id}/reports/${kind}?from=${from}&to=${to}`),
+  });
 export const netWorthQuery = (id: string) => one<NetWorth>(id, 'net-worth');
 export const notificationsQuery = (id: string) =>
   queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });

@@ -1,7 +1,7 @@
 import { isZero } from '@finora/finance';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { NetWorthChart } from '../components/charts';
+import { BalanceChart } from '../components/charts';
 import { EmptyState, LoadError, Loading, PageHeader } from '../components/ui';
 import { formatMoney } from '../lib/money';
 import { netWorthQuery, useWorkspace } from '../lib/records';
@@ -64,7 +64,7 @@ export function NetWorthPage() {
         <>
           <p className="text-4xl font-semibold tracking-tight tabular-nums">{money(today.net)}</p>
           <p className="mt-1 mb-8 text-muted">What you own minus what you owe, today</p>
-          <NetWorthChart history={history} currency={currency} locale={locale} />
+          <BalanceChart history={history} currency={currency} locale={locale} />
           <p className="mt-3 text-sm text-muted">
             At the end of each month, with the prices and exchange rates of that time. Accounts
             count from their opening date.

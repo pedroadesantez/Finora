@@ -98,6 +98,15 @@ Member management has a permission but no routes yet. The personal workspace can
 - **Versions:** while someone works, the previous content is kept every ten minutes (the last 50), plus up to 100 named versions. Restoring keeps the present content first.
 - Limits: 5 MB per workbook, 200 workbooks and 500 MB per workspace. Charts, images and macros in imported files are left out.
 
+## Reports
+
+- **One form for all:** `GET /reports/:kind` returns titled tables with typed columns. The page, Excel, CSV and print all draw that answer, so they cannot disagree. The figures come from `packages/finance` and match Home, Net worth and the invoice summary; tests compare them.
+- **Totals** are added up before rounding, as on Home. With several currencies, rows can therefore differ from their total by a cent.
+- A period that is not over yet ends today and is compared with the same days of the period before. Up to two years are shown by month, longer periods by year.
+- **Cash flow** covers all accounts together, with cards as negative. It starts and ends at real balances. What moves do not explain is shown as "Exchange rates". If a currency lacks a rate on any day needed, it is left out of every line and named.
+- **Tax figures** split invoice tax by rate and list income, gains from sales, dividends and loan interest. They are not a tax return.
+- **PDF** is made by the browser's print dialog, which handles every language and currency sign. **Excel** files are made in the browser, with real numbers and dates.
+
 ### Changing records safely
 
 - Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
@@ -122,7 +131,7 @@ Member management has a permission but no routes yet. The personal workspace can
 4. **Assets and liabilities: built**
 5. **Business: built**
 6. **Spreadsheets: built**
-7. Reports
+7. **Reports: built**
 8. AI and automation
 9. Security and optimization
 10. Deployment

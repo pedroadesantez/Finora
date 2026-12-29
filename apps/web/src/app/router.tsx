@@ -26,6 +26,7 @@ import { ContactsPage } from '../features/contacts';
 import { InvoicePage } from '../features/invoice';
 import { EditInvoicePage, NewInvoicePage } from '../features/invoice-form';
 import { InvoicesPage } from '../features/invoices';
+import { ReportPage } from '../features/reports';
 import { WorkbooksPage } from '../features/workbooks';
 import { HomePage } from '../features/home';
 import { TransactionsPage } from '../features/transactions';
@@ -125,6 +126,8 @@ export const router = createBrowserRouter([
               { path: 'contacts', element: <ContactsPage /> },
             ],
           },
+          { path: 'reports', element: <Navigate to="income" replace /> },
+          { path: 'reports/:kind', element: <ReportPage /> },
           { path: 'workbooks', element: <WorkbooksPage /> },
           { path: 'workbooks/:id', lazy: () => import('../features/workbook') },
           { path: 'calendar', element: <CalendarPage /> },

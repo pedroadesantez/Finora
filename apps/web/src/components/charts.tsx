@@ -1,5 +1,5 @@
 import { ratio } from '@finora/finance';
-import type { Dashboard, NetWorth } from '@finora/shared';
+import type { Dashboard } from '@finora/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { formatCompact, formatMoney, formatMonth } from '../lib/money';
@@ -52,10 +52,13 @@ export function CashFlowChart({
   trend,
   currency,
   locale,
+  table = true,
 }: {
   trend: Dashboard['trend'];
   currency: string;
   locale: string;
+  /** Off where the page shows the same figures in a table of its own. */
+  table?: boolean;
 }) {
   const { box, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
@@ -65,23 +68,34 @@ export function CashFlowChart({
   const area = { left: 52, right: 4, top: 10, height: 200 };
   const y = (value: number) => area.top + ((top - value) / (top - bottom)) * area.height;
   const band = Math.max(0, (width - area.left - area.right) / trend.length);
-  const bar = Math.min(24, Math.max(4, (band - 14) / 2));
+  const bar = Math.min(24, Math.max(3, (band - Math.min(14, band / 3)) / 2));
   const money = (amount: string) => formatMoney(amount, currency, locale);
   const shown = active === null ? null : trend[active];
+  const every = Math.max(1, Math.ceil(34 / (band || 34)));
 
   return (
     <div>
       <ul className="mb-3 flex gap-5 text-sm">
         {series.map(({ key, label, swatch }) => (
           <li key={key} className="flex items-center gap-2">
-            <span aria-hidden className={`size-3 rounded-sm ${swatch}`} />
+            <span
+              aria-hidden
+              className={`size-3 rounded-sm [print-color-adjust:exact] ${swatch}`}
+            />
             {label}
           </li>
         ))}
       </ul>
       <div ref={box} className="relative h-60" onPointerLeave={() => setActive(null)}>
         {width > 0 && (
-          <svg width={width} height={240} aria-hidden className="block text-muted">
+          <svg
+            width={width}
+            height={240}
+            // On paper the page may be narrower than the screen was.
+            viewBox={`0 0 ${width} 240`}
+            aria-hidden
+            className="block max-w-full text-muted"
+          >
             {ticks.map((tick) => (
               <g key={tick}>
                 <line
@@ -123,9 +137,16 @@ export function CashFlowChart({
                       d={barPath(middle + (s ? 1 : -1 - bar), bar, y(0), y(Number(month[key])))}
                     />
                   ))}
-                  <text x={middle} y={232} textAnchor="middle" className="fill-current text-[13px]">
-                    {formatMonth(month.month, locale, 'short')}
-                  </text>
+                  {(trend.length - 1 - i) % every === 0 && (
+                    <text
+                      x={middle}
+                      y={232}
+                      textAnchor="middle"
+                      className="fill-current text-[13px]"
+                    >
+                      {formatMonth(month.month, locale, 'short')}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -154,45 +175,49 @@ export function CashFlowChart({
           </div>
         )}
       </div>
-      <details className="mt-3">
-        <summary className="w-fit cursor-pointer font-medium text-accent">Show as a table</summary>
-        <div
-          className="mt-2 overflow-x-auto"
-          tabIndex={0}
-          role="group"
-          aria-label="Cash flow by month"
-        >
-          <table className="w-full text-right text-sm tabular-nums">
-            <thead className="text-muted">
-              <tr>
-                {['Month', 'Income', 'Expenses', 'Net'].map((name) => (
-                  <th
-                    key={name}
-                    scope="col"
-                    className="py-1.5 pl-3 font-medium first:pl-0 first:text-left"
-                  >
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {trend.map((m) => (
-                <tr key={m.month} className="border-t border-line">
-                  <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
-                    {formatMonth(m.month, locale)}
-                  </th>
-                  {(['income', 'expenses', 'net'] as const).map((key) => (
-                    <td key={key} className="pl-3 whitespace-nowrap">
-                      {money(m[key])}
-                    </td>
+      {table && (
+        <details className="mt-3">
+          <summary className="w-fit cursor-pointer font-medium text-accent">
+            Show as a table
+          </summary>
+          <div
+            className="mt-2 overflow-x-auto"
+            tabIndex={0}
+            role="group"
+            aria-label="Cash flow by month"
+          >
+            <table className="w-full text-right text-sm tabular-nums">
+              <thead className="text-muted">
+                <tr>
+                  {['Month', 'Income', 'Expenses', 'Net'].map((name) => (
+                    <th
+                      key={name}
+                      scope="col"
+                      className="py-1.5 pl-3 font-medium first:pl-0 first:text-left"
+                    >
+                      {name}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+              </thead>
+              <tbody>
+                {trend.map((m) => (
+                  <tr key={m.month} className="border-t border-line">
+                    <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
+                      {formatMonth(m.month, locale)}
+                    </th>
+                    {(['income', 'expenses', 'net'] as const).map((key) => (
+                      <td key={key} className="pl-3 whitespace-nowrap">
+                        {money(m[key])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -233,15 +258,25 @@ export function SpendingBars({
   );
 }
 
-/** Net worth at the end of each month. One line, so it needs no legend. */
-export function NetWorthChart({
+type LinePoint = { month: string; net: string; owned?: string; owed?: string };
+const worthColumns: (readonly ['owned' | 'owed' | 'net', string])[] = [
+  ['owned', 'You own'],
+  ['owed', 'You owe'],
+  ['net', 'Net worth'],
+];
+/** An amount at the end of each month or year. One line, so it needs no legend. */
+export function BalanceChart({
   history,
   currency,
   locale,
+  columns = worthColumns,
+  table = true,
 }: {
-  history: NetWorth['history'];
+  history: LinePoint[];
   currency: string;
   locale: string;
+  columns?: typeof worthColumns;
+  table?: boolean;
 }) {
   const { box, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
@@ -253,19 +288,21 @@ export function NetWorthChart({
   const x = (i: number) => area.left + band * (i + 0.5);
   const money = (amount: string) => formatMoney(amount, currency, locale);
   const shown = active === null ? null : history[active];
-  // On a narrow screen only every third month fits, counted back from the last.
-  const every = band < 34 ? 3 : 1;
-  const columns = [
-    ['owned', 'You own'],
-    ['owed', 'You owe'],
-    ['net', 'Net worth'],
-  ] as const;
+  // Names that do not fit are left out, counted back from the last.
+  const every = Math.max(1, Math.ceil(34 / (band || 34)));
 
   return (
     <div>
       <div ref={box} className="relative h-60" onPointerLeave={() => setActive(null)}>
         {width > 0 && (
-          <svg width={width} height={240} aria-hidden className="block text-muted">
+          <svg
+            width={width}
+            height={240}
+            // On paper the page may be narrower than the screen was.
+            viewBox={`0 0 ${width} 240`}
+            aria-hidden
+            className="block max-w-full text-muted"
+          >
             {ticks.map((tick) => (
               <g key={tick}>
                 <line
@@ -347,51 +384,55 @@ export function NetWorthChart({
             {columns.map(([key, label]) => (
               <p key={key} className="flex justify-between gap-2 tabular-nums">
                 <span className="text-muted">{label}</span>
-                {money(shown[key])}
+                {money(shown[key] ?? '0')}
               </p>
             ))}
           </div>
         )}
       </div>
-      <details className="mt-3">
-        <summary className="w-fit cursor-pointer font-medium text-accent">Show as a table</summary>
-        <div
-          className="mt-2 overflow-x-auto"
-          tabIndex={0}
-          role="group"
-          aria-label="Net worth by month"
-        >
-          <table className="w-full text-right text-sm tabular-nums">
-            <thead className="text-muted">
-              <tr>
-                {['Month', ...columns.map(([, label]) => label)].map((name) => (
-                  <th
-                    key={name}
-                    scope="col"
-                    className="py-1.5 pl-3 font-medium first:pl-0 first:text-left"
-                  >
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((m) => (
-                <tr key={m.month} className="border-t border-line">
-                  <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
-                    {formatMonth(m.month, locale)}
-                  </th>
-                  {columns.map(([key]) => (
-                    <td key={key} className="pl-3 whitespace-nowrap">
-                      {money(m[key])}
-                    </td>
+      {table && (
+        <details className="mt-3">
+          <summary className="w-fit cursor-pointer font-medium text-accent">
+            Show as a table
+          </summary>
+          <div
+            className="mt-2 overflow-x-auto"
+            tabIndex={0}
+            role="group"
+            aria-label="Net worth by month"
+          >
+            <table className="w-full text-right text-sm tabular-nums">
+              <thead className="text-muted">
+                <tr>
+                  {['Month', ...columns.map(([, label]) => label)].map((name) => (
+                    <th
+                      key={name}
+                      scope="col"
+                      className="py-1.5 pl-3 font-medium first:pl-0 first:text-left"
+                    >
+                      {name}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+              </thead>
+              <tbody>
+                {history.map((m) => (
+                  <tr key={m.month} className="border-t border-line">
+                    <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
+                      {formatMonth(m.month, locale)}
+                    </th>
+                    {columns.map(([key]) => (
+                      <td key={key} className="pl-3 whitespace-nowrap">
+                        {money(m[key] ?? '0')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
     </div>
   );
 }

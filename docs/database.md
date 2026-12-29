@@ -46,4 +46,4 @@ Every financial table has a required `workspace_id` and is only read through a c
 
 Planned tables by phase:
 
-- **7:** reports, documents
+- **8:** documents, automation rules
