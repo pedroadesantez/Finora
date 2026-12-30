@@ -57,6 +57,7 @@ export async function createHarness(env: Record<string, string> = {}) {
         },
         ...(payload && { payload }),
       });
+      await app.settled();
       for (const cookie of response.cookies) {
         if (cookie.value) cookies = { ...cookies, [cookie.name]: cookie.value };
         else cookies = {};

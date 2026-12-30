@@ -106,7 +106,7 @@ const linkedIds = async (tx: Transaction, assetId: string, only?: 'sale') =>
 
 export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const tags = ['assets'];
@@ -114,7 +114,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List assets and what they are worth',
@@ -149,7 +149,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add an asset, and record what was paid for it',
@@ -202,7 +202,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Edit the details of an asset',
@@ -237,7 +237,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete an asset and its account entries',
@@ -272,7 +272,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/valuations',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List valuations',
@@ -300,7 +300,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id/valuations',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Set what an asset is worth on a date',
@@ -344,7 +344,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/valuations/:valuationId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a valuation',
@@ -378,7 +378,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/sale',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Sell an asset',
@@ -435,7 +435,7 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/sale',
     {
-      preHandler: write,
+      preParsing: write,
       schema: { tags, summary: 'Undo a sale', params: itemInWorkspace, response: noContent },
     },
     async (request, reply) => {

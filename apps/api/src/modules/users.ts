@@ -17,11 +17,12 @@ import { AppError, notFound } from '../lib/errors';
 import { noContent, ok } from '../lib/http';
 import { clear, consume } from '../lib/throttle';
 import { currentUser, IDLE_LIFETIME, requireAuth } from '../plugins/auth';
+import { passwordChanged } from './auth';
 import { settingsColumns } from './account-context';
 
 export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.patch(
     '/me',
@@ -95,7 +96,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       const limits = [{ key: `password:${userId}`, max: 10, minutes: 15 }];
       await consume(db, limits);
       const [user] = await db
-        .select({ hash: users.passwordHash })
+        .select({ hash: users.passwordHash, email: users.email })
         .from(users)
         .where(eq(users.id, userId));
       if (!(await verifyPassword(user?.hash, currentPassword))) {
@@ -121,6 +122,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
           entityId: userId,
         });
       });
+      app.deliver(passwordChanged(user!.email, app.config.APP_ORIGIN));
       return reply.code(204).send(null);
     },
   );

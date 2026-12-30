@@ -121,7 +121,7 @@ async function keep(tx: Transaction, row: Row, name: string | null) {
 
 export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const tags = ['workbooks'];
@@ -129,7 +129,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List workbooks',
@@ -143,7 +143,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/records',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Records as tables, for sheets that read them',
@@ -163,7 +163,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Open a workbook',
@@ -200,7 +200,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
     '/',
     {
       bodyLimit,
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add a workbook',
@@ -250,7 +250,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
     '/:id',
     {
       bodyLimit,
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Rename a workbook or save its content',
@@ -302,7 +302,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a workbook',
@@ -332,7 +332,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/versions',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Earlier versions, newest first',
@@ -362,7 +362,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/versions',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Keep the saved content as a named version',
@@ -410,7 +410,7 @@ export const workbookRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/restore',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Go back to an earlier version. The present one is kept first',

@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import { isZero, sum, toMoney, type Converter } from './index';
+import { byText, isZero, sum, toMoney, type Converter } from './index';
 
 /** Own instance: average prices need more digits than money. */
 const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
@@ -30,12 +30,18 @@ const order: Record<InvestmentEventKind, number> = {
  */
 export function followInvestment(events: InvestmentEvent[], until = '9999-12-31') {
   let [quantity, cost, realized, dividends] = [new D(0), new D(0), new D(0), new D(0)];
-  let price: Decimal | null = null;
+  /** Text until it is needed: there may be thousands of prices, and only the last one counts. */
+  let price: Decimal | string | null = null;
   let priceDate: string | null = null;
   const sorted = events
     .filter((event) => event.date <= until)
-    .sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
-  for (const { kind, date, ...event } of sorted) {
+    .sort((a, b) => byText(a.date, b.date) || order[a.kind] - order[b.kind]);
+  for (const event of sorted) {
+    const { kind, date } = event;
+    if (kind === 'price') {
+      [price, priceDate] = [event.amount ?? '0', date];
+      continue;
+    }
     const [units, amount, fees] = [event.quantity, event.amount, event.fees].map(
       (v) => new D(v ?? 0),
     ) as [Decimal, Decimal, Decimal];
@@ -53,11 +59,10 @@ export function followInvestment(events: InvestmentEvent[], until = '9999-12-31'
     } else if (kind === 'split') {
       if (quantity.isZero()) return null;
       // The same value spread over more units: an older price has to shrink with it.
-      price = price && price.times(quantity).div(quantity.plus(units));
+      price = price && new D(price).times(quantity).div(quantity.plus(units));
       quantity = quantity.plus(units);
     }
     if (kind === 'buy' || kind === 'sell') [price, priceDate] = [amount.div(units), date];
-    if (kind === 'price') [price, priceDate] = [amount, date];
   }
   const value = price ? quantity.times(price) : new D(0);
   return {
@@ -65,7 +70,7 @@ export function followInvestment(events: InvestmentEvent[], until = '9999-12-31'
     cost,
     realized,
     dividends,
-    price,
+    price: price === null ? null : new D(price),
     priceDate,
     value,
     unrealized: value.minus(cost),

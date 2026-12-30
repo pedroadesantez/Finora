@@ -144,7 +144,7 @@ describe('workspaces', () => {
 
   it('rejects invalid ids and values', async () => {
     const { browser, workspaceId } = await h.signedInUser();
-    expect((await browser.get('/workspaces/not-an-id')).status).toBe(422);
+    expect((await browser.get('/workspaces/not-an-id')).status).toBe(404);
     const { status, body } = await browser.patch(`/workspaces/${workspaceId}`, {
       baseCurrency: 'QQQ',
     });

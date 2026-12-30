@@ -57,12 +57,12 @@ export async function baseCurrency(db: Queryable, workspaceId: string) {
 
 export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['dashboard'],
         summary: 'Balances today, and cash flow for a month, in the main currency',

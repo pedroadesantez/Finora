@@ -66,7 +66,11 @@ export async function loadInvestments(db: Queryable, workspaceId: string, id?: s
       entryCount.set(investmentId, (entryCount.get(investmentId) ?? 0) + 1);
     }
     const prices = await db
-      .select()
+      .select({
+        investmentId: investmentPrices.investmentId,
+        date: investmentPrices.date,
+        price: investmentPrices.price,
+      })
       .from(investmentPrices)
       .where(inArray(investmentPrices.investmentId, ids));
     for (const { investmentId, date, price } of prices) {
@@ -136,7 +140,7 @@ const soldTooMuch = (events: InvestmentEvent[]) => followInvestment(events) === 
 
 export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const tags = ['investments'];
@@ -144,7 +148,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List investments with value and gains',
@@ -191,7 +195,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add an investment',
@@ -224,7 +228,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Edit an investment',
@@ -259,7 +263,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete an investment without entries',
@@ -304,7 +308,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/entries',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List purchases, sales, dividends and splits',
@@ -340,7 +344,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/entries',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Record a purchase, sale, dividend or split',
@@ -430,7 +434,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/entries/:entryId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete an entry and its account side',
@@ -478,7 +482,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/prices',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List prices entered by hand',
@@ -501,7 +505,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id/prices',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Set the price of one unit on a date',
@@ -541,7 +545,7 @@ export const investmentRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/prices/:priceId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a price',

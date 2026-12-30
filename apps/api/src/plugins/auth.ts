@@ -2,6 +2,7 @@ import { can, type Permission, type Role, type Workspace } from '@finora/shared'
 import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
+import { z } from 'zod';
 import type { Config } from '../config';
 import type { Database, Queryable } from '../db/client';
 import {
@@ -81,6 +82,9 @@ export function clearSessionCookie(request: FastifyRequest, reply: FastifyReply)
   reply.clearCookie(cookieName(config), cookieOptions(config));
 }
 
+/**
+ * Runs before the body is read, so strangers cannot make the server receive and check large ones.
+ */
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
   const { db, config } = request.server;
   const token = request.cookies[cookieName(config)];
@@ -119,6 +123,8 @@ export const requireWorkspace = (permission: Permission) =>
   async function (request: FastifyRequest) {
     const { userId } = currentUser(request);
     const { workspaceId } = request.params as { workspaceId: string };
+    // Parameters are not validated yet at this point.
+    if (!z.uuid().safeParse(workspaceId).success) throw notFound();
     const [membership] = await request.server.db
       .select({
         workspaceId: workspaces.id,

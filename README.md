@@ -1,6 +1,6 @@
 # Finora
 
-Personal and business finances in one place. Built so far: sign-in, profile, settings and personal workspaces (phase 1), accounts, transactions, transfers, categories, exchange rates and the overview (phase 2), budgets, savings goals, bills, subscriptions, the calendar and notifications (phase 3), investments, assets, loans and net worth (phase 4), businesses with contacts, invoices and payments (phase 5), spreadsheets with formulas, versions, and Excel and CSV files (phase 6), reports on income, cash flow, net worth and tax (phase 7), and insights, a cash flow forecast, spending alerts and category rules (phase 8). See [the roadmap](docs/architecture.md#roadmap).
+Personal and business finances in one place. Built so far: sign-in, profile, settings and personal workspaces (phase 1), accounts, transactions, transfers, categories, exchange rates and the overview (phase 2), budgets, savings goals, bills, subscriptions, the calendar and notifications (phase 3), investments, assets, loans and net worth (phase 4), businesses with contacts, invoices and payments (phase 5), spreadsheets with formulas, versions, and Excel and CSV files (phase 6), reports on income, cash flow, net worth and tax (phase 7), and insights, a cash flow forecast, spending alerts and category rules (phase 8). Phase 9 reviewed security and speed. See [the roadmap](docs/architecture.md#roadmap).
 
 ## Set up
 

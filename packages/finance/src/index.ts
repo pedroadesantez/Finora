@@ -35,6 +35,19 @@ export const compare = (a: Value, b: Value) => new D(a).comparedTo(b);
 export const ratio = (part: Value, whole: Value) =>
   new D(whole).isZero() ? 0 : new D(part).div(whole).toNumber();
 
+/** Order of dates and other plain text. Much faster than localeCompare, which knows about languages. */
+export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** The last item on or before a date, in a list that runs from old to new. */
+export function lastOn<T extends { date: string }>(items: T[], date: string): T | undefined {
+  let [low, high] = [0, items.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (items[middle]!.date <= date) low = middle + 1;
+    else high = middle;
+  }
+  return items[low - 1];
+}
+
 export interface Rate {
   fromCurrency: string;
   toCurrency: string;
@@ -51,22 +64,31 @@ export type Converter = (amount: Value, from: string, date: string) => Decimal |
  * callers must report that, never treat it as zero or as 1:1.
  */
 export function createConverter(rates: Rate[], to: string): Converter {
-  const byCurrency = new Map<string, { date: string; factor: Decimal; inverse: boolean }[]>();
+  interface Known {
+    date: string;
+    rate: string;
+    inverse: boolean;
+    factor?: Decimal;
+  }
+  const byCurrency = new Map<string, Known[]>();
   for (const { fromCurrency, toCurrency, rate, date } of rates) {
     const inverse = fromCurrency === to;
     if (!inverse && toCurrency !== to) continue;
     const key = inverse ? toCurrency : fromCurrency;
-    const factor = inverse ? new D(1).div(rate) : new D(rate);
-    byCurrency.set(key, [...(byCurrency.get(key) ?? []), { date, factor, inverse }]);
+    const list = byCurrency.get(key);
+    if (list) list.push({ date, rate, inverse });
+    else byCurrency.set(key, [{ date, rate, inverse }]);
   }
   for (const list of byCurrency.values()) {
-    // Newest first; on the same day a direct rate wins over an inverted one.
-    list.sort((a, b) => b.date.localeCompare(a.date) || Number(a.inverse) - Number(b.inverse));
+    // Oldest first; on the same day a direct rate comes last, so it wins over an inverted one.
+    list.sort((a, b) => byText(a.date, b.date) || Number(b.inverse) - Number(a.inverse));
   }
   return (amount, from, date) => {
     if (from === to) return new D(amount);
-    const match = byCurrency.get(from)?.find((rate) => rate.date <= date);
-    return match ? new D(amount).times(match.factor) : null;
+    const match = lastOn(byCurrency.get(from) ?? [], date);
+    if (!match) return null;
+    match.factor ??= match.inverse ? new D(1).div(match.rate) : new D(match.rate);
+    return new D(amount).times(match.factor);
   };
 }
 

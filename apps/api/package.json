@@ -10,6 +10,7 @@
     "migrate": "tsx src/migrate.ts",
     "generate": "drizzle-kit generate",
     "typecheck": "tsc --noEmit",
+    "speed": "tsx test/speed.ts",
     "test": "vitest run"
   },
   "dependencies": {

@@ -60,14 +60,14 @@ async function uniqueName<T>(work: Promise<T>) {
 
 export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
 
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['categories'],
         summary: 'List categories',
@@ -81,7 +81,7 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['categories'],
         summary: 'Add a category',
@@ -117,7 +117,7 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['categories'],
         summary: 'Rename, archive or restore a category',
@@ -159,7 +159,7 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['categories'],
         summary: 'Delete an unused category',

@@ -21,7 +21,7 @@ const params = z.object({ workspaceId: z.uuid() });
 
 export const workspaceRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/',
@@ -86,7 +86,7 @@ export const workspaceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:workspaceId',
     {
-      preHandler: requireWorkspace('workspace:delete'),
+      preParsing: requireWorkspace('workspace:delete'),
       schema: { tags: ['workspaces'], summary: 'Delete a business', params, response: noContent },
     },
     async (request, reply) => {
@@ -114,7 +114,7 @@ export const workspaceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:workspaceId',
     {
-      preHandler: requireWorkspace('workspace:read'),
+      preParsing: requireWorkspace('workspace:read'),
       schema: {
         tags: ['workspaces'],
         summary: 'Get a workspace',
@@ -136,7 +136,7 @@ export const workspaceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:workspaceId',
     {
-      preHandler: requireWorkspace('workspace:update'),
+      preParsing: requireWorkspace('workspace:update'),
       schema: {
         tags: ['workspaces'],
         summary: 'Update a workspace',

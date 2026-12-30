@@ -597,9 +597,13 @@ export const transactions = pgTable(
       'transactions_transfer_category',
       sql`${t.transferId} is null or ${t.categoryId} is null`,
     ),
-    index('transactions_workspace_date_idx')
-      .on(t.workspaceId, t.occurredOn, t.id)
+    // The order of the transaction list.
+    index('transactions_workspace_day_idx')
+      .on(t.workspaceId, t.occurredOn, t.createdAt, t.id)
       .where(sql`${t.deletedAt} is null`),
+    index('transactions_pending_idx')
+      .on(t.workspaceId, t.occurredOn)
+      .where(sql`${t.deletedAt} is null and ${t.status} = 'pending'`),
     index('transactions_account_date_idx')
       .on(t.accountId, t.occurredOn)
       .where(sql`${t.deletedAt} is null`),

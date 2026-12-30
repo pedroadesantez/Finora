@@ -121,7 +121,7 @@ async function lock(tx: Transaction, workspaceId: string, id: string) {
 
 export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const tags = ['loans'];
@@ -129,7 +129,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List loans and what is owed',
@@ -164,7 +164,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add a loan, and record money received',
@@ -218,7 +218,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Edit the terms of a loan',
@@ -256,7 +256,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a loan without entries',
@@ -303,7 +303,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/entries',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List payments, extra borrowing and corrections',
@@ -347,7 +347,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/entries',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Record a payment, extra borrowing or a correction',
@@ -449,7 +449,7 @@ export const loanRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/entries/:entryId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete an entry and its account side',

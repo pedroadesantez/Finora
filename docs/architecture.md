@@ -25,6 +25,24 @@ The browser reaches the API on its own origin: through the Vite proxy in develop
 - Requests that change data need the `X-Finora-Client: web` header and a matching `Origin`, which blocks cross-site requests.
 - Password guesses and emails per address are counted in PostgreSQL, so those limits hold across servers. The general limits per IP address are kept in each API process.
 
+- Changing or resetting a password sends an email to its owner.
+
+## Protecting data
+
+- **Who is asking is checked first,** in `preParsing`, before the body is read. `test/security.test.ts` takes every route from the API description and tries it without a session, from outside the workspace and as a viewer, so a new route without a guard fails the tests.
+- **The log never holds the values of a query.** `lib/log.ts` keeps the text of a failed query, its error code and the table, without amounts, emails or hashes.
+- **Limits:** a query may take 30 seconds and a request 2 minutes. A body may be 1 MB, or 5 MB of workbook.
+- **Compression** is only for the files of the web app, written during the build. API answers are not compressed, because their size could then give away secrets in them.
+- **Not built:** two-step sign-in, and deleting your own account.
+
+## Speed
+
+- `pnpm --filter @finora/api speed` measures the API with 100,000 entries over ten years, in a throwaway database, and fails when something is above its target.
+- Balances are added up on every read. That stays quick because each account is summed by itself.
+- The transaction list picks its page from an index first and only then looks up names.
+- Net worth over time uses running totals per account, and `lastOn` finds the rate, price or total for a day by halving the list.
+- Each page of the web app loads when it is first opened.
+
 ## Permissions
 
 `packages/shared/src/permissions.ts` is the only definition. Routes with `:workspaceId` use `requireWorkspace(permission)`.
@@ -142,5 +160,5 @@ Member management has a permission but no routes yet. The personal workspace can
 6. **Spreadsheets: built**
 7. **Reports: built**
 8. **Insights and automation: built**, without any outside AI service
-9. Security and optimization
+9. **Security and optimization: built**
 10. Deployment

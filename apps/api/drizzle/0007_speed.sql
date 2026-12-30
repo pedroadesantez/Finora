@@ -1,0 +1,3 @@
+DROP INDEX "transactions_workspace_date_idx";--> statement-breakpoint
+CREATE INDEX "transactions_workspace_day_idx" ON "transactions" USING btree ("workspace_id","occurred_on","created_at","id") WHERE "transactions"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "transactions_pending_idx" ON "transactions" USING btree ("workspace_id","occurred_on") WHERE "transactions"."deleted_at" is null and "transactions"."status" = 'pending';

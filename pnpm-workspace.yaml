@@ -1,5 +1,8 @@
 packages:
   - apps/*
   - packages/*
+# drizzle-kit still asks for an esbuild with a known problem in its development server.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
 onlyBuiltDependencies:
   - esbuild

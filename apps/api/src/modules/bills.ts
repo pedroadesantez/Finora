@@ -151,7 +151,7 @@ const checkStart = (nextDue: string, today: string) => {
 
 export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const getOne = async (workspaceId: string, id: string, today: string) => {
@@ -163,7 +163,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['bills'],
         summary: 'List bills and subscriptions',
@@ -199,7 +199,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Add a bill or subscription',
@@ -236,7 +236,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Edit a bill or subscription',
@@ -284,7 +284,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Stop or resume a bill',
@@ -319,7 +319,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Delete a bill, keeping its recorded payments',
@@ -354,7 +354,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/payments',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['bills'],
         summary: 'List paid and skipped dates',
@@ -393,7 +393,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/payments',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Pay a due date and record the expense',
@@ -454,7 +454,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id/payments',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Close a due date without recording money',
@@ -487,7 +487,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/payments/:paymentId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['bills'],
         summary: 'Reopen a due date closed without money',

@@ -1,6 +1,6 @@
 import { addDays, compare, openDates, sum, toMoney } from '@finora/finance';
 import { markReadSchema, NOTIFICATION_TYPES, notificationListSchema } from '@finora/shared';
-import { and, asc, count, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Database, Queryable } from '../db/client';
 import { notifications, type NotificationData } from '../db/schema';
@@ -10,7 +10,7 @@ import { loadBills } from './bills';
 import { budgetOverview } from './budgets';
 import { listGoals } from './goals';
 import { listAccounts } from './accounts';
-import { findUnusual, forecast } from './insights';
+import { findUnusual, forecast, loadHistory } from './insights';
 import { loadOpenInvoices } from './invoices';
 import { todayFor } from './ledger';
 
@@ -79,7 +79,8 @@ async function currentEvents(db: Queryable, workspaceId: string, today: string) 
       },
     });
   }
-  const { currency, unusual } = await findUnusual(db, workspaceId, today);
+  const history = await loadHistory(db, workspaceId, today);
+  const { currency, unusual } = await findUnusual(db, workspaceId, today, history);
   for (const { type, name, date, amount, transactionId, categoryId } of unusual) {
     events.push({
       type,
@@ -88,7 +89,13 @@ async function currentEvents(db: Queryable, workspaceId: string, today: string) 
     });
   }
   const accounts = await listAccounts(db, workspaceId);
-  const { start, points, missingRates } = await forecast(db, workspaceId, today, LOW_BALANCE_DAYS);
+  const { start, points, missingRates } = await forecast(
+    db,
+    workspaceId,
+    today,
+    LOW_BALANCE_DAYS,
+    history,
+  );
   const low = points.find((p) => compare(p.balance, '0') < 0);
   // Without an account, or with money that cannot be converted, the balance is not really known.
   const known = accounts.length > 0 && missingRates.length === 0;
@@ -119,25 +126,28 @@ async function refresh(db: Database, workspaceId: string, userId: string) {
     await tx
       .delete(notifications)
       .where(keys.length ? and(unread, notInArray(notifications.eventKey, keys)) : unread);
-    // The same order every time, so two open tabs cannot deadlock.
-    for (const event of events.sort((a, b) => a.eventKey.localeCompare(b.eventKey))) {
-      await tx
-        .insert(notifications)
-        .values({ ...event, workspaceId, userId })
-        .onConflictDoUpdate({
-          target: [notifications.userId, notifications.workspaceId, notifications.eventKey],
-          set: { data: event.data },
-          setWhere: isNull(notifications.readAt),
-        });
-    }
+    if (events.length === 0) return;
+    await tx
+      .insert(notifications)
+      .values(
+        events
+          // The same order every time, so two open tabs cannot deadlock.
+          .sort((a, b) => a.eventKey.localeCompare(b.eventKey))
+          .map((event) => ({ ...event, workspaceId, userId })),
+      )
+      .onConflictDoUpdate({
+        target: [notifications.userId, notifications.workspaceId, notifications.eventKey],
+        set: { data: sql`excluded.data` },
+        setWhere: isNull(notifications.readAt),
+      });
   });
 }
 
 export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   // Notifications are personal, so people who may only read records can still mark theirs as read.
-  app.addHook('preHandler', requireWorkspace('records:read'));
+  app.addHook('preParsing', requireWorkspace('records:read'));
 
   app.get(
     '/',

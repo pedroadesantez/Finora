@@ -85,14 +85,14 @@ async function savedFor(tx: Transaction, goalId: string) {
 
 export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
 
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['goals'],
         summary: 'List savings goals',
@@ -109,7 +109,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['goals'],
         summary: 'Add a savings goal',
@@ -148,7 +148,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['goals'],
         summary: 'Edit, archive or restore a goal',
@@ -199,7 +199,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['goals'],
         summary: 'Delete a goal',
@@ -234,7 +234,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id/contributions',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['goals'],
         summary: 'List what was set aside for a goal',
@@ -264,7 +264,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/contributions',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['goals'],
         summary: 'Set money aside for a goal, or take it back',
@@ -320,7 +320,7 @@ export const goalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/contributions/:contributionId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['goals'],
         summary: 'Remove a contribution entered by mistake',

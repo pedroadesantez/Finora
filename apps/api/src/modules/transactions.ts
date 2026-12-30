@@ -8,7 +8,21 @@ import {
   versionQuerySchema,
   type Transaction as TransactionView,
 } from '@finora/shared';
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, ne, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -211,14 +225,14 @@ const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
 
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['transactions'],
         summary: 'Search transactions',
@@ -252,14 +266,36 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
       );
       const direction = q.order === 'asc' ? asc : desc;
       const column = q.sort === 'amount' ? transactions.amount : transactions.occurredOn;
-      const [rows, [total]] = await Promise.all([
-        select(db, where)
-          // The id breaks ties, so no entry repeats or goes missing between pages.
-          .orderBy(direction(column), direction(transactions.createdAt), direction(transactions.id))
+      // The id breaks ties, so no entry repeats or goes missing between pages.
+      const order = [
+        direction(column),
+        direction(transactions.createdAt),
+        direction(transactions.id),
+      ];
+      const [ids, [total]] = await Promise.all([
+        // The page is chosen first. Looking up names for every entry just to sort them is slow.
+        db
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(where)
+          .orderBy(...order)
           .limit(q.pageSize)
           .offset((q.page - 1) * q.pageSize),
         db.select({ n: count() }).from(transactions).where(where),
       ]);
+      const rows = ids.length
+        ? await select(
+            db,
+            and(
+              eq(transactions.workspaceId, workspaceId),
+              isNull(transactions.deletedAt),
+              inArray(
+                transactions.id,
+                ids.map((row) => row.id),
+              ),
+            ),
+          ).orderBy(...order)
+        : [];
       return {
         data: rows.map(present),
         meta: { page: q.page, pageSize: q.pageSize, total: total!.n },
@@ -270,7 +306,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['transactions'],
         summary: 'Get a transaction',
@@ -286,7 +322,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transactions'],
         summary: 'Record income, an expense or a refund',
@@ -310,7 +346,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transactions'],
         summary: 'Edit a transaction',
@@ -355,7 +391,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transactions'],
         summary: 'Delete a transaction',

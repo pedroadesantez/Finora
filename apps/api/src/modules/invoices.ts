@@ -50,7 +50,8 @@ const live = (workspaceId: string) =>
   and(eq(invoices.workspaceId, workspaceId), isNull(invoices.deletedAt));
 
 /** Issued invoices with their payments, for net worth, the calendar and reminders. */
-export async function loadOpenInvoices(db: Queryable, workspaceId: string) {
+/** Issued invoices with their payments. Those paid in full are only needed for the past. */
+export async function loadOpenInvoices(db: Queryable, workspaceId: string, unpaidOnly = true) {
   const rows = await db
     .select({
       id: invoices.id,
@@ -63,7 +64,13 @@ export async function loadOpenInvoices(db: Queryable, workspaceId: string) {
     })
     .from(invoices)
     .innerJoin(contacts, eq(contacts.id, invoices.contactId))
-    .where(and(live(workspaceId), eq(invoices.status, 'issued')))
+    .where(
+      and(
+        live(workspaceId),
+        eq(invoices.status, 'issued'),
+        unpaidOnly ? sql`${paidSum} < ${invoices.total}` : undefined,
+      ),
+    )
     .orderBy(asc(invoices.dueDate), asc(invoices.createdAt));
   if (rows.length === 0) return [];
   const payments = await db
@@ -76,7 +83,9 @@ export async function loadOpenInvoices(db: Queryable, workspaceId: string) {
     .where(eq(invoicePayments.workspaceId, workspaceId));
   const byInvoice = new Map<string, typeof payments>();
   for (const payment of payments) {
-    byInvoice.set(payment.invoiceId, [...(byInvoice.get(payment.invoiceId) ?? []), payment]);
+    const list = byInvoice.get(payment.invoiceId);
+    if (list) list.push(payment);
+    else byInvoice.set(payment.invoiceId, [payment]);
   }
   return rows.map((row) => ({ ...row, payments: byInvoice.get(row.id) ?? [] }));
 }
@@ -266,7 +275,7 @@ async function prepare(
 
 export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = [requireWorkspace('records:read'), requireBusiness];
   const write = [requireWorkspace('records:write'), requireBusiness];
   const tags = ['invoices'];
@@ -274,7 +283,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Find invoices, newest first',
@@ -328,7 +337,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Get an invoice',
@@ -345,7 +354,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add a draft for a customer, or an invoice from a supplier',
@@ -391,7 +400,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Edit a draft, or a supplier invoice without payments',
@@ -445,7 +454,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a draft, or a supplier invoice without payments',
@@ -487,7 +496,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/issue',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Give a draft its number and make it final',
@@ -560,7 +569,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/void',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Cancel an issued invoice, keeping its number',
@@ -603,7 +612,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/:id/payments',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Record a payment, in full or in part',
@@ -697,7 +706,7 @@ export const invoiceRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id/payments/:paymentId',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Remove a payment and its account entry',

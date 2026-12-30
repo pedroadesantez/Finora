@@ -1,6 +1,7 @@
 import { createBrowserRouter, Link, Navigate, Outlet } from 'react-router';
+import type { ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { buttonClass } from '../components/ui';
+import { buttonClass, Loading } from '../components/ui';
 import {
   AuthLayout,
   ForgotPasswordPage,
@@ -10,35 +11,7 @@ import {
   SignUpPage,
   VerifyEmailPage,
 } from '../features/auth';
-import { AccountsPage } from '../features/accounts';
-import { CategoriesPage, ExchangeRatesPage } from '../features/lists';
-import { BillsPage } from '../features/bills';
-import { BudgetsPage } from '../features/budgets';
-import { CalendarPage } from '../features/calendar';
-import { GoalsPage } from '../features/goals';
-import { NotificationsPage } from '../features/notifications';
-import { AssetsPage } from '../features/assets';
-import { InvestmentsPage } from '../features/investments';
-import { LoansPage } from '../features/loans';
-import { NetWorthPage } from '../features/net-worth';
 import { BusinessOnly, InvoicingPage } from '../features/business';
-import { ContactsPage } from '../features/contacts';
-import { InvoicePage } from '../features/invoice';
-import { EditInvoicePage, NewInvoicePage } from '../features/invoice-form';
-import { InvoicesPage } from '../features/invoices';
-import { ReportPage } from '../features/reports';
-import { WorkbooksPage } from '../features/workbooks';
-import { CategoryRulesPage } from '../features/category-rules';
-import { InsightsPage } from '../features/insights';
-import { HomePage } from '../features/home';
-import { TransactionsPage } from '../features/transactions';
-import {
-  PreferencesPage,
-  ProfilePage,
-  SecurityPage,
-  SettingsLayout,
-  WorkspacePage,
-} from '../features/settings';
 import { sessionQuery } from '../lib/session';
 import { useTheme } from '../lib/theme';
 import { AppLayout } from './layout';
@@ -68,9 +41,15 @@ function Message({
   );
 }
 
+/** Pages load when someone first opens them, which keeps the first visit small. */
+const page =
+  <Name extends string>(load: () => Promise<Record<Name, ComponentType>>, name: Name) =>
+  async () => ({ Component: (await load())[name] });
+
 export const router = createBrowserRouter([
   {
     element: <Root />,
+    hydrateFallbackElement: <Loading />,
     errorElement: (
       <Message
         title="This page stopped working"
@@ -101,56 +80,119 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { index: true, element: <HomePage /> },
-          { path: 'transactions', element: <TransactionsPage /> },
-          { path: 'accounts', element: <AccountsPage /> },
-          { path: 'budgets', element: <BudgetsPage /> },
-          { path: 'goals', element: <GoalsPage /> },
-          { path: 'bills', element: <BillsPage /> },
-          { path: 'net-worth', element: <NetWorthPage /> },
-          { path: 'investments', element: <InvestmentsPage /> },
-          { path: 'assets', element: <AssetsPage /> },
-          { path: 'loans', element: <LoansPage /> },
+          { index: true, lazy: page(() => import('../features/home'), 'HomePage') },
+          {
+            path: 'transactions',
+            lazy: page(() => import('../features/transactions'), 'TransactionsPage'),
+          },
+          { path: 'accounts', lazy: page(() => import('../features/accounts'), 'AccountsPage') },
+          { path: 'budgets', lazy: page(() => import('../features/budgets'), 'BudgetsPage') },
+          { path: 'goals', lazy: page(() => import('../features/goals'), 'GoalsPage') },
+          { path: 'bills', lazy: page(() => import('../features/bills'), 'BillsPage') },
+          { path: 'net-worth', lazy: page(() => import('../features/net-worth'), 'NetWorthPage') },
+          {
+            path: 'investments',
+            lazy: page(() => import('../features/investments'), 'InvestmentsPage'),
+          },
+          { path: 'assets', lazy: page(() => import('../features/assets'), 'AssetsPage') },
+          { path: 'loans', lazy: page(() => import('../features/loans'), 'LoansPage') },
           {
             element: <BusinessOnly />,
             children: [
-              { path: 'invoices', element: <InvoicesPage key="sale" direction="sale" /> },
-              { path: 'invoices/new', element: <NewInvoicePage key="sale" direction="sale" /> },
-              { path: 'purchases', element: <InvoicesPage key="purchase" direction="purchase" /> },
+              {
+                path: 'invoices',
+                lazy: async () => {
+                  const { InvoicesPage } = await import('../features/invoices');
+                  return { element: <InvoicesPage key="sale" direction="sale" /> };
+                },
+              },
+              {
+                path: 'invoices/new',
+                lazy: async () => {
+                  const { NewInvoicePage } = await import('../features/invoice-form');
+                  return { element: <NewInvoicePage key="sale" direction="sale" /> };
+                },
+              },
+              {
+                path: 'purchases',
+                lazy: async () => {
+                  const { InvoicesPage } = await import('../features/invoices');
+                  return { element: <InvoicesPage key="purchase" direction="purchase" /> };
+                },
+              },
               {
                 path: 'purchases/new',
-                element: <NewInvoicePage key="purchase" direction="purchase" />,
+                lazy: async () => {
+                  const { NewInvoicePage } = await import('../features/invoice-form');
+                  return { element: <NewInvoicePage key="purchase" direction="purchase" /> };
+                },
               },
-              { path: 'invoices/:id', element: <InvoicePage /> },
-              { path: 'invoices/:id/edit', element: <EditInvoicePage /> },
-              { path: 'purchases/:id', element: <InvoicePage /> },
-              { path: 'purchases/:id/edit', element: <EditInvoicePage /> },
-              { path: 'contacts', element: <ContactsPage /> },
+              {
+                path: 'invoices/:id',
+                lazy: page(() => import('../features/invoice'), 'InvoicePage'),
+              },
+              {
+                path: 'invoices/:id/edit',
+                lazy: page(() => import('../features/invoice-form'), 'EditInvoicePage'),
+              },
+              {
+                path: 'purchases/:id',
+                lazy: page(() => import('../features/invoice'), 'InvoicePage'),
+              },
+              {
+                path: 'purchases/:id/edit',
+                lazy: page(() => import('../features/invoice-form'), 'EditInvoicePage'),
+              },
+              {
+                path: 'contacts',
+                lazy: page(() => import('../features/contacts'), 'ContactsPage'),
+              },
             ],
           },
           { path: 'reports', element: <Navigate to="income" replace /> },
-          { path: 'reports/:kind', element: <ReportPage /> },
-          { path: 'insights', element: <InsightsPage /> },
-          { path: 'workbooks', element: <WorkbooksPage /> },
+          { path: 'reports/:kind', lazy: page(() => import('../features/reports'), 'ReportPage') },
+          { path: 'insights', lazy: page(() => import('../features/insights'), 'InsightsPage') },
+          { path: 'workbooks', lazy: page(() => import('../features/workbooks'), 'WorkbooksPage') },
           { path: 'workbooks/:id', lazy: () => import('../features/workbook') },
-          { path: 'calendar', element: <CalendarPage /> },
-          { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'calendar', lazy: page(() => import('../features/calendar'), 'CalendarPage') },
+          {
+            path: 'notifications',
+            lazy: page(() => import('../features/notifications'), 'NotificationsPage'),
+          },
           {
             path: 'settings',
-            element: <SettingsLayout />,
+            lazy: page(() => import('../features/settings'), 'SettingsLayout'),
             children: [
               { index: true, element: <Navigate to="profile" replace /> },
-              { path: 'profile', element: <ProfilePage /> },
-              { path: 'preferences', element: <PreferencesPage /> },
-              { path: 'workspace', element: <WorkspacePage /> },
+              { path: 'profile', lazy: page(() => import('../features/settings'), 'ProfilePage') },
+              {
+                path: 'preferences',
+                lazy: page(() => import('../features/settings'), 'PreferencesPage'),
+              },
+              {
+                path: 'workspace',
+                lazy: page(() => import('../features/settings'), 'WorkspacePage'),
+              },
               {
                 element: <BusinessOnly />,
                 children: [{ path: 'business', element: <InvoicingPage /> }],
               },
-              { path: 'categories', element: <CategoriesPage /> },
-              { path: 'category-rules', element: <CategoryRulesPage /> },
-              { path: 'exchange-rates', element: <ExchangeRatesPage /> },
-              { path: 'security', element: <SecurityPage /> },
+              {
+                path: 'categories',
+                lazy: page(() => import('../features/lists'), 'CategoriesPage'),
+              },
+              {
+                path: 'category-rules',
+                lazy: page(() => import('../features/category-rules'), 'CategoryRulesPage'),
+              },
+              {
+                path: 'exchange-rates',
+                lazy: page(() => import('../features/lists'), 'ExchangeRatesPage'),
+              },
+              {
+                path: 'security',
+                lazy: page(() => import('../features/settings'), 'SecurityPage'),
+              },
             ],
           },
         ],

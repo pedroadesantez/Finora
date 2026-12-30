@@ -1,7 +1,9 @@
 import {
   assetValue,
+  byText,
   createConverter,
   lastDay,
+  lastOn,
   monthsEnding,
   netWorth,
   sum,
@@ -42,12 +44,14 @@ export async function loadWealth(tx: Queryable, workspaceId: string) {
         isNull(transactions.deletedAt),
       ),
     )
-    .groupBy(transactions.accountId, transactions.occurredOn);
-  const byAccount = new Map<string, typeof moved>();
-  for (const move of moved) {
-    const list = byAccount.get(move.accountId);
-    if (list) list.push(move);
-    else byAccount.set(move.accountId, [move]);
+    .groupBy(transactions.accountId, transactions.occurredOn)
+    .orderBy(transactions.occurredOn);
+  /** All moves of an account until the end of each day that had any. */
+  const byAccount = new Map<string, { date: string; total: ReturnType<typeof sum> }[]>();
+  for (const { accountId, date, amount } of moved) {
+    const list = byAccount.get(accountId);
+    if (list) list.push({ date, total: list.at(-1)!.total.plus(amount) });
+    else byAccount.set(accountId, [{ date, total: sum([amount]) }]);
   }
   return {
     currency: await baseCurrency(tx, workspaceId),
@@ -57,7 +61,15 @@ export async function loadWealth(tx: Queryable, workspaceId: string) {
     investments: await loadInvestments(tx, workspaceId),
     assets: await loadAssets(tx, workspaceId),
     loans: await loadLoans(tx, workspaceId),
-    invoices: await loadOpenInvoices(tx, workspaceId),
+    invoices: (await loadOpenInvoices(tx, workspaceId, false)).map((invoice) => {
+      const paid = sum(invoice.payments.map((p) => p.amount));
+      const last = invoice.payments
+        .map((p) => p.date)
+        .sort(byText)
+        .at(-1);
+      // From this day on nothing is open, so it need not be added up again.
+      return { ...invoice, settledOn: last && paid.gte(invoice.total) ? last : null };
+    }),
   };
 }
 
@@ -73,7 +85,7 @@ export function wealthOn(
     if (account.openingDate > date) continue;
     const balance = sum([
       account.openingBalance,
-      ...(data.moved.get(account.id) ?? []).filter((m) => m.date <= date).map((m) => m.amount),
+      lastOn(data.moved.get(account.id) ?? [], date)?.total ?? '0',
     ]);
     items.push(
       account.class === 'asset'
@@ -99,7 +111,7 @@ export function wealthOn(
     items.push({ group: 'loans', currency: loan.currency, amount: owedOn(loan, date) });
   }
   for (const invoice of data.invoices) {
-    if (invoice.issueDate > date) continue;
+    if (invoice.issueDate > date || (invoice.settledOn && invoice.settledOn <= date)) continue;
     const paid = invoice.payments.filter((p) => p.date <= date).map((p) => p.amount);
     items.push({
       group: invoice.direction === 'sale' ? 'receivables' : 'payables',
@@ -112,12 +124,12 @@ export function wealthOn(
 
 export const netWorthRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['net worth'],
         summary: 'What you own minus what you owe, now and over the last year',

@@ -88,7 +88,7 @@ async function valuesFor(
 
 export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
   const tags = ['category rules'];
@@ -96,7 +96,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'List the rules that choose categories',
@@ -110,7 +110,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/suggestions',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Rules worth adding, found in your own entries',
@@ -156,7 +156,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/matches',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags,
         summary: 'Entries without a category that a rule applies to',
@@ -203,7 +203,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/apply',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Give entries the category of their rule. Entries that changed since are skipped',
@@ -259,7 +259,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add a rule',
@@ -302,7 +302,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Change a rule. Entries keep the category they have',
@@ -341,7 +341,7 @@ export const categoryRuleRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a rule. Entries keep the category they have',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dailySpending,
   fullMonths,
+  lastOn,
   matchRule,
   median,
   projectBalance,
@@ -189,5 +190,23 @@ describe('forecast', () => {
     expect(result.points.map((p) => p.balance)).toEqual(['80.00', '78.50', '-23.00', '475.50']);
     expect(result.lowest).toEqual({ date: '2026-07-17', balance: '-23.00' });
     expect(result.end).toBe('475.50');
+  });
+});
+
+describe('lastOn', () => {
+  it('finds the newest item that is not later than the date', () => {
+    const items = ['2026-01-01', '2026-01-03', '2026-01-03', '2026-02-01'].map((date, id) => ({
+      date,
+      id,
+    }));
+    const on = (date: string) => lastOn(items, date)?.id;
+    expect(['2025-12-31', '2026-01-01', '2026-01-02', '2026-01-03', '2027-01-01'].map(on)).toEqual([
+      undefined,
+      0,
+      0,
+      2,
+      3,
+    ]);
+    expect(lastOn([], '2026-01-01')).toBeUndefined();
   });
 });

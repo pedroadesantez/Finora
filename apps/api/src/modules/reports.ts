@@ -22,7 +22,7 @@ import {
   type Report,
   type ReportSection,
 } from '@finora/shared';
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gte, isNull, lte, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Queryable } from '../db/client';
@@ -325,28 +325,20 @@ async function tax({ tx, workspaceId, isBusiness, from, to }: Scope): Promise<Fi
 
   let difference: string | null = null;
   if (isBusiness) {
-    const issued = await tx
-      .select()
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.workspaceId, workspaceId),
-          eq(invoices.status, 'issued'),
-          isNull(invoices.deletedAt),
-          gte(invoices.issueDate, from),
-          lte(invoices.issueDate, to),
-        ),
-      );
+    const chosen = and(
+      eq(invoices.workspaceId, workspaceId),
+      eq(invoices.status, 'issued'),
+      isNull(invoices.deletedAt),
+      gte(invoices.issueDate, from),
+      lte(invoices.issueDate, to),
+    );
+    const issued = await tx.select().from(invoices).where(chosen);
     const lines = issued.length
       ? await tx
-          .select()
+          .select(getTableColumns(invoiceLines))
           .from(invoiceLines)
-          .where(
-            inArray(
-              invoiceLines.invoiceId,
-              issued.map((i) => i.id),
-            ),
-          )
+          .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+          .where(chosen)
           .orderBy(asc(invoiceLines.position))
       : [];
     const linesOf = new Map<string, typeof lines>();
@@ -520,12 +512,12 @@ const builders = { income, 'cash-flow': cashFlowReport, 'net-worth': worth, tax 
 
 export const reportRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/:kind',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['reports'],
         summary: 'A report for a period, in the main currency',

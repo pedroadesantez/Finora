@@ -138,10 +138,16 @@ export function unusualSpending(entries: Spending[], first: string | null, today
     }
     if (!enough || !categoryId) continue;
     const expenses = list.filter((e) => e.kind === 'expense');
+    // Entries of one day share what came before them.
+    const usualBefore = new Map<string, Decimal | null>();
     for (const entry of expenses.filter((e) => e.date > recent && e.date <= today)) {
-      const others = expenses.filter((e) => e.date < entry.date);
-      if (others.length < LEAST_ENTRIES) continue;
-      const usual = median(others.map((e) => e.amount));
+      let usual = usualBefore.get(entry.date);
+      if (usual === undefined) {
+        const others = expenses.filter((e) => e.date < entry.date);
+        usual = others.length < LEAST_ENTRIES ? null : median(others.map((e) => e.amount));
+        usualBefore.set(entry.date, usual);
+      }
+      if (!usual) continue;
       if (new D(entry.amount).gte(usual.times(3)) && matters(new D(entry.amount))) {
         large.push({ entry, usual });
       }

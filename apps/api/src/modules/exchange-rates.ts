@@ -30,13 +30,13 @@ export async function listRates(db: Queryable, workspaceId: string) {
 
 export const exchangeRateRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const write = requireWorkspace('records:write');
 
   app.get(
     '/',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['exchange rates'],
         summary: 'List exchange rates',
@@ -50,7 +50,7 @@ export const exchangeRateRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['exchange rates'],
         summary: 'Set the rate for a pair of currencies on a date',
@@ -92,7 +92,7 @@ export const exchangeRateRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['exchange rates'],
         summary: 'Delete an exchange rate',

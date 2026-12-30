@@ -25,20 +25,27 @@ export async function listAccounts(
 ): Promise<Account[]> {
   const totalFor = (status: 'posted' | 'pending') =>
     sql<string>`coalesce(sum(${transactions.amount}) filter (where ${transactions.status} = ${status}), 0)`;
+  // Added up per account rather than after a join, which is several times faster.
+  const totals = db
+    .select({
+      posted: totalFor('posted').as('posted'),
+      pending: totalFor('pending').as('pending'),
+      entryCount: sql<number>`count(*)::int`.as('entry_count'),
+    })
+    .from(transactions)
+    .where(and(eq(transactions.accountId, accounts.id), isNull(transactions.deletedAt)))
+    .as('totals');
   const rows = await db
     .select({
       account: accounts,
       class: accountTypes.class,
-      posted: totalFor('posted'),
-      pending: totalFor('pending'),
-      entryCount: sql<number>`count(${transactions.id})::int`,
+      posted: totals.posted,
+      pending: totals.pending,
+      entryCount: totals.entryCount,
     })
     .from(accounts)
     .innerJoin(accountTypes, eq(accountTypes.code, accounts.type))
-    .leftJoin(
-      transactions,
-      and(eq(transactions.accountId, accounts.id), isNull(transactions.deletedAt)),
-    )
+    .innerJoinLateral(totals, sql`true`)
     .where(
       and(
         eq(accounts.workspaceId, workspaceId),
@@ -46,7 +53,6 @@ export async function listAccounts(
         id ? eq(accounts.id, id) : undefined,
       ),
     )
-    .groupBy(accounts.id, accountTypes.class)
     .orderBy(accountTypes.class, sql`lower(${accounts.name})`);
   return rows.map(({ account, posted, pending, ...rest }) => ({
     id: account.id,
@@ -88,14 +94,14 @@ async function lockForChange(tx: Transaction, workspaceId: string, id: string, v
 
 export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const read = requireWorkspace('records:read');
   const write = requireWorkspace('records:write');
 
   app.get(
     '/',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['accounts'],
         summary: 'List accounts with their balances',
@@ -109,7 +115,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/:id',
     {
-      preHandler: read,
+      preParsing: read,
       schema: {
         tags: ['accounts'],
         summary: 'Get an account',
@@ -131,7 +137,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['accounts'],
         summary: 'Add an account',
@@ -170,7 +176,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['accounts'],
         summary: 'Edit, archive or restore an account',
@@ -254,7 +260,7 @@ export const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['accounts'],
         summary: 'Delete an account without entries',

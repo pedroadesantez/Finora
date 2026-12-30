@@ -83,6 +83,7 @@ test('an investment is bought, priced, sold and corrected', async ({ page, reque
     .click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(drawer(page).getByText('Sold 4 units')).toHaveCount(0);
+  await expect(page.getByText('Entry removed', { exact: true })).toBeVisible();
   // Escape first dismisses the message that is on top, then the panel.
   await page.keyboard.press('Escape');
   await expect(page.getByText('Entry removed', { exact: true })).toHaveCount(0);

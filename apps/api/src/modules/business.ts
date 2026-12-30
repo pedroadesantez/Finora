@@ -26,13 +26,13 @@ export async function getProfile(db: Queryable, workspaceId: string) {
 
 export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const tags = ['business'];
 
   app.get(
     '/',
     {
-      preHandler: [requireWorkspace('records:read'), requireBusiness],
+      preParsing: [requireWorkspace('records:read'), requireBusiness],
       schema: {
         tags,
         summary: 'Get the details printed on invoices',
@@ -46,7 +46,7 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/',
     {
-      preHandler: [requireWorkspace('workspace:update'), requireBusiness],
+      preParsing: [requireWorkspace('workspace:update'), requireBusiness],
       schema: {
         tags,
         summary: 'Change the details printed on invoices',
@@ -83,7 +83,7 @@ export const businessRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/summary',
     {
-      preHandler: [requireWorkspace('records:read'), requireBusiness],
+      preParsing: [requireWorkspace('records:read'), requireBusiness],
       schema: {
         tags,
         summary: 'Unpaid invoices today, and sales, purchases and tax for a period',

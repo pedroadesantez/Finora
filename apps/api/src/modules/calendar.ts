@@ -22,12 +22,12 @@ import { todayFor } from './ledger';
 
 export const calendarRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['calendar'],
         summary: 'Bills, goals, pending entries and daily totals of a month',

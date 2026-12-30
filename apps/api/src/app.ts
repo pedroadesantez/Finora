@@ -17,6 +17,7 @@ import { resolve } from 'node:path';
 import type { Config } from './config';
 import type { Database } from './db/client';
 import { AppError, notFound } from './lib/errors';
+import { describeError } from './lib/log';
 import type { Mailer } from './lib/mailer';
 import { accountRoutes } from './modules/accounts';
 import { authRoutes } from './modules/auth';
@@ -44,6 +45,7 @@ import { reportRoutes } from './modules/reports';
 import { workbookRoutes } from './modules/workbooks';
 import { workspaceRoutes } from './modules/workspaces';
 import { authPlugin } from './plugins/auth';
+import { backgroundPlugin } from './plugins/background';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -52,12 +54,15 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
+      serializers: { err: describeError },
       ...(config.NODE_ENV === 'development' && {
         transport: { target: 'pino-pretty', options: { ignore: 'pid,hostname' } },
       }),
     },
     trustProxy: (_address, hop) => hop < config.TRUST_PROXY_HOPS,
     bodyLimit: 1_048_576,
+    // Long enough for a 5 MB workbook on a slow connection.
+    requestTimeout: 120_000,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -126,6 +131,7 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
   });
   await app.register(cookie);
   await app.register(authPlugin);
+  await app.register(backgroundPlugin(mailer));
 
   // CSRF: other sites cannot send this header without a CORS preflight, and the API never grants one.
   app.addHook('onRequest', async (request) => {
@@ -171,7 +177,7 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
             .send(send(new AppError(503, 'NOT_READY', 'The database is not reachable.')));
         }
       });
-      await api.register(authRoutes(mailer), { prefix: '/auth' });
+      await api.register(authRoutes, { prefix: '/auth' });
       await api.register(userRoutes, { prefix: '/users' });
       await api.register(workspaceRoutes, { prefix: '/workspaces' });
       const records = {
@@ -208,6 +214,9 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
   if (config.WEB_DIST) {
     await app.register(serveStatic, {
       root: resolve(config.WEB_DIST),
+      // The build writes these. Answers of the API stay uncompressed: compressing secrets next to
+      // text that others can influence lets them be guessed from its size.
+      preCompressed: true,
       setHeaders: (reply, path) => {
         const hashed = /[\\/]assets[\\/]/.test(path);
         reply.header('cache-control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache');

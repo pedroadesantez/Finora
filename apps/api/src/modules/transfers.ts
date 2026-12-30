@@ -105,13 +105,13 @@ async function prepare(
 
 export const transferRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const write = requireWorkspace('records:write');
 
   app.get(
     '/:id',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['transfers'],
         summary: 'Get a transfer',
@@ -127,7 +127,7 @@ export const transferRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transfers'],
         summary: 'Move money between two accounts',
@@ -170,7 +170,7 @@ export const transferRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transfers'],
         summary: 'Edit a transfer',
@@ -226,7 +226,7 @@ export const transferRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags: ['transfers'],
         summary: 'Delete both entries of a transfer',

@@ -49,6 +49,7 @@ it('upgrades from every earlier phase and keeps the records', async () => {
     await migrateTo(4);
     await migrateTo(5);
     await migrateTo(6);
+    await migrateTo(7);
     await runMigrations(url, migrationsFolder);
     await runMigrations(url, migrationsFolder);
     const entries = await client.query(

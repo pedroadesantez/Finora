@@ -41,14 +41,14 @@ async function lock(tx: Transaction, workspaceId: string, id: string, version: n
 
 export const contactRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
   const write = [requireWorkspace('records:write'), requireBusiness];
   const tags = ['contacts'];
 
   app.get(
     '/',
     {
-      preHandler: [requireWorkspace('records:read'), requireBusiness],
+      preParsing: [requireWorkspace('records:read'), requireBusiness],
       schema: {
         tags,
         summary: 'List customers and suppliers',
@@ -62,7 +62,7 @@ export const contactRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     '/',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Add a customer or supplier',
@@ -95,7 +95,7 @@ export const contactRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Edit, archive or restore a contact',
@@ -132,7 +132,7 @@ export const contactRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete(
     '/:id',
     {
-      preHandler: write,
+      preParsing: write,
       schema: {
         tags,
         summary: 'Delete a contact without invoices',

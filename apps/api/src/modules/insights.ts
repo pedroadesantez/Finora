@@ -44,7 +44,7 @@ import { todayFor } from './ledger';
  */
 const HISTORY_MONTHS = 6;
 
-async function loadHistory(db: Queryable, workspaceId: string, today: string) {
+export async function loadHistory(db: Queryable, workspaceId: string, today: string) {
   const currency = await baseCurrency(db, workspaceId);
   const convert = createConverter(await listRates(db, workspaceId), currency);
   const missing = new Set<string>();
@@ -114,8 +114,15 @@ async function loadHistory(db: Queryable, workspaceId: string, today: string) {
   return { currency, convert, first: oldest?.date ?? null, spending, income, missing };
 }
 
-export async function findUnusual(db: Queryable, workspaceId: string, today: string) {
-  const history = await loadHistory(db, workspaceId, today);
+type History = Awaited<ReturnType<typeof loadHistory>>;
+
+export async function findUnusual(
+  db: Queryable,
+  workspaceId: string,
+  today: string,
+  history?: History,
+) {
+  history ??= await loadHistory(db, workspaceId, today);
   const { currency, first, spending } = history;
   const names = new Map(
     (
@@ -232,12 +239,11 @@ export async function forecast(
   workspaceId: string,
   today: string,
   days: number,
+  history?: History,
 ): Promise<Forecast> {
-  const { currency, convert, first, spending, income, missing } = await loadHistory(
-    db,
-    workspaceId,
-    today,
-  );
+  history ??= await loadHistory(db, workspaceId, today);
+  const { currency, convert, first, spending, income } = history;
+  const missing = new Set(history.missing);
   const until = addDays(today, days);
   /** What is still to come is valued at today's rate; nobody knows a later one. */
   const now = (amount: string, of: string) => {
@@ -332,8 +338,8 @@ export async function forecast(
 
 export const insightRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
-  app.addHook('preHandler', requireWorkspace('records:read'));
+  app.addHook('preParsing', requireAuth);
+  app.addHook('preParsing', requireWorkspace('records:read'));
   const snapshot = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
   const tags = ['insights'];
 

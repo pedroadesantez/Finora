@@ -99,12 +99,12 @@ export async function budgetOverview(
 
 export const budgetRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  app.addHook('preHandler', requireAuth);
+  app.addHook('preParsing', requireAuth);
 
   app.get(
     '/',
     {
-      preHandler: requireWorkspace('records:read'),
+      preParsing: requireWorkspace('records:read'),
       schema: {
         tags: ['budgets'],
         summary: 'Budgets and spending for a month',
@@ -130,7 +130,7 @@ export const budgetRoutes: FastifyPluginAsyncZod = async (app) => {
   app.put(
     '/',
     {
-      preHandler: requireWorkspace('records:write'),
+      preParsing: requireWorkspace('records:write'),
       schema: {
         tags: ['budgets'],
         summary: 'Set or end the budget of a category from a month on',
