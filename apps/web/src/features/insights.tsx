@@ -8,6 +8,7 @@ import { LoadError, Loading, PageHeader, SelectField } from '../components/ui';
 import { formatDate, formatDay, formatMoney, formatMonth } from '../lib/money';
 import { forecastQuery, insightsQuery, useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
+import { HabitsPart } from './habits';
 import { MissingRates } from './wealth-parts';
 
 const textLink = 'text-link';
@@ -234,12 +235,13 @@ function ForecastPart() {
 }
 
 export function InsightsPage() {
-  const { workspace } = useWorkspace();
+  const { workspace, isBusiness } = useWorkspace();
   const query = useQuery(insightsQuery(workspace.id));
   const { data } = query;
   return (
     <div>
       <PageHeader title="Insights" />
+      {!isBusiness && <HabitsPart />}
       {query.isPending ? (
         <Loading label="Loading insights" />
       ) : query.isError ? (
@@ -248,17 +250,13 @@ export function InsightsPage() {
         data && (
           <>
             <MissingRates currencies={data.missingRates} />
+            {!isBusiness && (data.insights.length > 0 || data.learning) && (
+              <h2 className="mt-8 mb-2.5 px-1">Compared with before</h2>
+            )}
             {data.insights.length > 0 && (
-              <ul className="space-y-2.5">
-                {data.insights.map((item, i) => (
-                  <li
-                    key={item.type}
-                    className={cx(
-                      'rounded-panel p-5 text-[1.0625rem] leading-relaxed',
-                      // The first one is the headline.
-                      i === 0 ? 'bg-brand text-on-brand [--accent:#c5f277]' : 'bg-surface',
-                    )}
-                  >
+              <ul className="panel rows">
+                {data.insights.map((item) => (
+                  <li key={item.type} className="py-4 leading-relaxed">
                     <Sentence item={item} currency={data.currency} />
                   </li>
                 ))}

@@ -51,7 +51,9 @@ function Row({ t }: { t: Transaction }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{t.description}</span>
         <span className="block truncate text-[0.8125rem] text-muted">
-          {category(t)} · {t.accountName}
+          {[t.party !== t.description && t.party, category(t), t.accountName]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </span>
       <span className="text-right font-medium whitespace-nowrap tabular-nums">

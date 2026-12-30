@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORY_KINDS, nameSchema } from './money';
+import { CATEGORY_KINDS, monthSchema, nameSchema } from './money';
 
 /* Rules that choose a category */
 export const MAX_RULES = 500;
@@ -84,6 +84,59 @@ export const insightsSchema = z.object({
   missingRates: z.array(z.string()),
 });
 
+/* How a month's money was used */
+export const VERDICTS = [
+  'empty',
+  'no_income',
+  'overspent',
+  'extras_high',
+  'little_left',
+  'steady',
+  'investing',
+  'wise',
+] as const;
+export const SUGGESTION_TYPES = [
+  'record_income',
+  'sort',
+  'close_gap',
+  'cut_extras',
+  'trim',
+  'check_essentials',
+  'save_first',
+  'cushion',
+  'invest',
+] as const;
+const people = z.array(z.object({ name: z.string(), amount: z.string() }));
+export const habitsQuerySchema = z.object({ month: monthSchema.optional() });
+export const habitsSchema = z.object({
+  currency: z.string(),
+  month: z.string(),
+  /** False while the month is still running. */
+  finished: z.boolean(),
+  verdict: z.enum(VERDICTS),
+  income: z.string(),
+  spent: z.string(),
+  needs: z.string(),
+  wants: z.string(),
+  /** Spending in categories without a purpose, or without a category. */
+  unsorted: z.string(),
+  /** Investments, loans paid off and spending for the future. */
+  forward: z.string(),
+  /** Income minus spending. */
+  kept: z.string(),
+  suggestions: z.array(
+    z.object({
+      type: z.enum(SUGGESTION_TYPES),
+      name: z.string().nullable(),
+      amount: z.string(),
+      compare: z.string().nullable(),
+    }),
+  ),
+  paidTo: people,
+  receivedFrom: people,
+  missingRates: z.array(z.string()),
+});
+
 /* Forecast */
 export const FORECAST_DAYS = [30, 60, 90] as const;
 export const forecastQuerySchema = z.object({
@@ -118,4 +171,5 @@ export type CategoryRule = z.infer<typeof categoryRuleSchema>;
 export type RuleSuggestion = z.infer<typeof ruleSuggestionSchema>;
 export type RuleMatch = z.infer<typeof ruleMatchSchema>;
 export type Insights = z.infer<typeof insightsSchema>;
+export type Habits = z.infer<typeof habitsSchema>;
 export type Forecast = z.infer<typeof forecastSchema>;

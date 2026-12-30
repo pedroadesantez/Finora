@@ -18,6 +18,7 @@ import {
   budgetsQuery,
   dashboardQuery,
   goalsQuery,
+  habitsQuery,
   investmentsQuery,
   netWorthQuery,
   transactionsQuery,
@@ -28,6 +29,7 @@ import { countryOptions, currencyOptions, cx } from '../lib/util';
 import { AddAccount } from './accounts';
 import { ComingUp } from './bills';
 import { SalesAndTax } from './business';
+import { verdictTitles } from './habits';
 import { TransactionList } from './transaction-list';
 import { Gain } from './wealth-parts';
 
@@ -117,8 +119,18 @@ function AtAGlance({ month }: { month: string }) {
   const budgets = useQuery(budgetsQuery(workspace.id, month)).data;
   const goals = useQuery({ ...goalsQuery(workspace.id), enabled: !isBusiness }).data;
   const investments = useQuery(investmentsQuery(workspace.id)).data;
+  const habits = useQuery({ ...habitsQuery(workspace.id, month), enabled: !isBusiness }).data;
   const goal = goals?.filter((g) => !g.archived && !g.reached)[0];
   const rows = [
+    habits && habits.verdict !== 'empty' && (
+      <Glance
+        key="habits"
+        to="/insights"
+        label="How you use your money"
+        value=""
+        detail={verdictTitles[habits.verdict]}
+      />
+    ),
     budgets && budgets.items.length > 0 && (
       <Glance
         key="budgets"

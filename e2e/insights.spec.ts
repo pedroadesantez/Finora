@@ -5,6 +5,7 @@ import {
   day,
   drawer,
   expect,
+  fillEntry,
   go,
   inspect,
   row,
@@ -79,6 +80,69 @@ const months = () => {
     new Date(Date.UTC(year, month - 1 - n, 1)).toISOString().slice(0, 7),
   );
 };
+
+test('who was paid is remembered, and a month is judged with suggestions', async ({
+  page,
+  request,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/accounts');
+  await signIn(page, await createUser(request));
+  await expect(page.getByRole('button', { name: 'Add account' })).toBeVisible();
+  await addAccount(page, { name: 'Bank', opening: '1000' });
+  const add = async (kind: string, values: Record<string, string>) => {
+    await page.getByRole('button', { name: 'Add transaction' }).click();
+    await drawer(page).getByText(kind, { exact: true }).click();
+    await fillEntry(drawer(page), values);
+  };
+  // Without a name or a description nobody would know the entry again.
+  await add('Expense', { Amount: '450' });
+  await drawer(page).getByRole('button', { name: 'Save expense' }).click();
+  await expect(drawer(page).getByText('Enter a name')).toBeVisible();
+  await fillEntry(drawer(page), { 'Paid to': 'Java House', Category: 'Eating out' });
+  await inspect(page, 'entry-with-name');
+  await save(page);
+  await go(page, 'Transactions');
+  await expect(row(page, 'Java House')).toContainText('Eating out');
+
+  await go(page, 'Insights');
+  const verdict = page.getByRole('region', { name: 'How you use your money' });
+  await expect(verdict).toContainText('No income recorded yet');
+  await add('Income', { Amount: '1000', 'Received from': 'Acme', Description: 'Pay' });
+  await save(page);
+  await expect(verdict).toContainText('Too much is going to extras');
+  await expect(verdict).toContainText('€550.00');
+  await expect(page.getByText('They were €150.00 over the usual limit of €300.00.')).toBeVisible();
+  await expect(page.getByText('Start with Eating out')).toBeVisible();
+  await inspect(page, 'habits-dark');
+
+  // Someone known: one tap fills in the name and the usual category.
+  await add('Expense', { Amount: '600' });
+  await drawer(page).getByRole('button', { name: 'Java House' }).click();
+  await expect(drawer(page).getByLabel('Paid to')).toHaveValue('Java House');
+  await expect(drawer(page).getByLabel('Category').locator('option:checked')).toHaveText(
+    'Eating out',
+  );
+  await save(page);
+  await expect(verdict).toContainText('You are spending more than you receive');
+  await page.getByRole('link', { name: /^Java House/ }).click();
+  await expect(page.getByText('2 transactions')).toBeVisible();
+
+  // Each person decides what is essential.
+  await page.goto('/settings/categories');
+  await page.getByRole('button', { name: 'Edit Eating out' }).click();
+  await drawer(page).getByLabel('What it is for').selectOption({ label: 'Essential' });
+  await save(page);
+  await expect(row(page, 'Eating out')).toContainText('Essential');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await go(page, 'Insights');
+  await expect(page.getByText('Look at your fixed costs')).toBeVisible();
+  await inspect(page, 'habits-light');
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(verdict).toContainText('Nothing recorded this month');
+  await go(page, 'Home');
+  await expect(page.getByRole('link', { name: /How you use your money/ })).toBeVisible();
+});
 
 test('rules choose categories, and earlier entries only after confirming', async ({
   page,

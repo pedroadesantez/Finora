@@ -137,7 +137,8 @@ Member management has a permission but no routes yet. The personal workspace is 
 
 ## Insights, forecast and rules
 
-- **Nothing leaves Finora.** All of this is fixed arithmetic in `packages/finance/src/insights.ts` on the workspace's own records. No AI service is involved.
+- **How a month was used** is judged in `packages/finance/src/habits.ts`: the first rule that applies decides, from spending above income down to using money wisely. Money put into investments, assets and loans is not spending. Only personal workspaces show it.
+- **Nothing leaves Finora.** All of this is fixed arithmetic in `packages/finance` on the workspace's own records. No AI service is involved.
 - **Category rules** look for text in a description, ignoring capitals and accents. The longest text that fits wins. The entry form fills in the category and says which rule did it; the person can pick another. Rules never replace a category that is already set.
 - **Earlier entries** are changed only after someone confirms the list. The request names each entry with the category that was shown, so a rule edited meanwhile changes nothing unseen. Every change is in the audit log. Entries of invoices, investments, assets and loans are left out.
 - **Usual** means the median of up to six full months, and needs at least three. An alert needs a category at more than 1.5 times its usual month, or an expense of the last 14 days at three times the median of its category, and at least 5% of a usual month's spending. The same amount, description, account and day twice is a possible duplicate.

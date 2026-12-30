@@ -18,6 +18,8 @@ Finora is made for a phone. The bar at the bottom holds **Home**, **Transactions
 | You moved money between your own accounts | **Transfer**. It is neither spending nor income. Paying off a credit card is one as well |
 | It has not reached the bank yet           | Tick **Pending**. It stays out of balances until you clear the tick                      |
 
+Fill in **Paid to** or **Received from** to keep track of people and companies. Finora remembers the names, and one tap brings back the name and its usual category.
+
 **Category rules** (Settings) fill in the category from words in the description. You can always pick another one, and earlier transactions change only after you confirm the list.
 
 ## Plan
@@ -46,7 +48,9 @@ Add one in **Settings → Workspace**. Each business has its own accounts and re
 ## See where you stand
 
 - **Reports** cover income and expenses, cash flow, net worth and tax figures. Take them along as Excel, CSV or, by printing, PDF. The tax figures help you prepare a tax return; they are not one.
-- **Insights** points out unusual spending and possible duplicates. The forecast is an estimate and not part of your balances.
+- **Insights** starts with how you use your money. Every month gets a verdict, the figures behind it, suggestions, and who you paid and received from. It follows a common guide: at most 50% of income for essentials and 30% for extras, and at least 20% kept. It is a rule of thumb, not financial advice.
+- **You decide what is essential.** In **Settings → Categories**, mark each spending category as essential, extra or for your future.
+- Insights also points out unusual spending and possible duplicates. The forecast is an estimate and not part of your balances.
 - **Spreadsheets** have formulas and can read your records. They cannot change them. Formatting is in the bar at the bottom, which slides sideways. Downloads and earlier versions are behind the three dots.
 
 ## Several currencies

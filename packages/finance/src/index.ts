@@ -213,3 +213,4 @@ export * from './wealth';
 export * from './invoices';
 export * from './reports';
 export * from './insights';
+export * from './habits';

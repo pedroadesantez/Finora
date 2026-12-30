@@ -28,6 +28,8 @@ export const OWNER_KINDS = ['contribution', 'withdrawal'] as const;
 export const ENTRY_SOURCES = ['investment', 'asset', 'loan', 'invoice'] as const;
 export const STATUSES = ['posted', 'pending'] as const;
 export const CATEGORY_KINDS = ['expense', 'income'] as const;
+/** What spending in a category is for: an essential, an extra, or the person's future. */
+export const PURPOSES = ['need', 'want', 'future'] as const;
 
 /** Starting categories for a new workspace. People can rename, archive or delete them. */
 export const DEFAULT_CATEGORIES = {
@@ -46,6 +48,21 @@ export const DEFAULT_CATEGORIES = {
   ],
   income: ['Salary', 'Self-employment', 'Interest', 'Gifts'],
 } as const;
+
+/** A first guess for the categories above. People change it for themselves. */
+export const DEFAULT_PURPOSES: Record<string, (typeof PURPOSES)[number]> = {
+  Housing: 'need',
+  Groceries: 'need',
+  Transport: 'need',
+  Utilities: 'need',
+  Health: 'need',
+  Education: 'need',
+  'Fees and taxes': 'need',
+  'Eating out': 'want',
+  Shopping: 'want',
+  Entertainment: 'want',
+  Travel: 'want',
+};
 
 /** The same for a new business. */
 export const BUSINESS_CATEGORIES = {
@@ -123,15 +140,22 @@ export const accountSchema = z.object({
 export const createCategorySchema = z.object({
   name: nameSchema(60),
   kind: z.enum(CATEGORY_KINDS),
+  /** Only for expenses. */
+  purpose: z.enum(PURPOSES).nullable().default(null),
 });
 export const updateCategorySchema = z
-  .object({ name: nameSchema(60), archived: z.boolean() })
+  .object({
+    name: nameSchema(60),
+    archived: z.boolean(),
+    purpose: z.enum(PURPOSES).nullable(),
+  })
   .partial()
-  .refine((v) => v.name !== undefined || v.archived !== undefined, 'Provide at least one field');
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Provide at least one field');
 export const categorySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   kind: z.enum(CATEGORY_KINDS),
+  purpose: z.enum(PURPOSES).nullable(),
   archived: z.boolean(),
   entryCount: z.number(),
 });
@@ -148,6 +172,10 @@ export const createTransactionSchema = z.object({
   kind: z.enum(['expense', 'income', 'refund', ...OWNER_KINDS]),
   accountId: z.uuid('Choose an account'),
   categoryId: z.uuid('Choose a category').nullable().default(null),
+  /** Who was paid, or who paid. */
+  party: optionalText(80)
+    .default(null)
+    .transform((v) => v || null),
   /** Always positive; the kind decides the direction. */
   amount: positiveAmountSchema,
 });
@@ -184,8 +212,15 @@ export const transactionSchema = z.object({
   amount: z.string(),
   currency: z.string(),
   description: z.string(),
+  party: z.string().nullable(),
   notes: z.string().nullable(),
   version: z.number(),
+});
+/** Someone paid or received from before, with the category of the last time. */
+export const partySchema = z.object({
+  name: z.string(),
+  income: z.boolean(),
+  categoryId: z.uuid().nullable(),
 });
 export const transferSchema = z.object({
   id: z.uuid(),
@@ -271,6 +306,7 @@ export const dashboardSchema = z.object({
 export type Account = z.infer<typeof accountSchema>;
 export type Category = z.infer<typeof categorySchema>;
 export type Transaction = z.infer<typeof transactionSchema>;
+export type Party = z.infer<typeof partySchema>;
 export type Transfer = z.infer<typeof transferSchema>;
 export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
 export type Dashboard = z.infer<typeof dashboardSchema>;

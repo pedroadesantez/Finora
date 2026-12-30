@@ -6,9 +6,11 @@ import {
   firstDay,
   fullMonths,
   isZero,
+  judgeMonth,
   lastDay,
   monthlyCost,
   negate,
+  normalize,
   openDates,
   projectBalance,
   recurringIncome,
@@ -21,8 +23,11 @@ import {
 import {
   forecastQuerySchema,
   forecastSchema,
+  habitsQuerySchema,
+  habitsSchema,
   insightsSchema,
   type Forecast,
+  type Habits,
   type Insights,
 } from '@finora/shared';
 import { and, asc, eq, gte, inArray, isNull, lte, min } from 'drizzle-orm';
@@ -336,6 +341,143 @@ export async function forecast(
   };
 }
 
+const PEOPLE = 8;
+
+/** How the money of one month was used. */
+async function habits(
+  db: Queryable,
+  workspaceId: string,
+  today: string,
+  month: string,
+): Promise<Habits> {
+  const currency = await baseCurrency(db, workspaceId);
+  const convert = createConverter(await listRates(db, workspaceId), currency);
+  const missing = new Set<string>();
+  const rows = await db
+    .select({
+      date: transactions.occurredOn,
+      kind: transactions.kind,
+      amount: transactions.amount,
+      currency: transactions.currency,
+      party: transactions.party,
+      investmentId: transactions.investmentId,
+      loanId: transactions.loanId,
+      category: categories.name,
+      purpose: categories.purpose,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(
+      and(
+        eq(transactions.workspaceId, workspaceId),
+        isNull(transactions.deletedAt),
+        eq(transactions.status, 'posted'),
+        inArray(transactions.kind, ['expense', 'refund', 'income', 'capital']),
+        gte(transactions.occurredOn, firstDay(month)),
+        lte(transactions.occurredOn, lastDay(month)),
+      ),
+    )
+    .orderBy(asc(transactions.occurredOn), asc(transactions.createdAt));
+  const none = sum([]);
+  const income = { total: none };
+  const spent = { need: none, want: none, future: none, unsorted: none };
+  const put = { invested: none, debt: none, assets: none };
+  const byCategory = new Map<string, { purpose: string; amount: typeof none }>();
+  const people = { in: new Map<string, Person>(), out: new Map<string, Person>() };
+  type Person = { name: string; amount: typeof none };
+  for (const row of rows) {
+    const amount = convert(row.amount, row.currency, row.date);
+    if (!amount) {
+      missing.add(row.currency);
+      continue;
+    }
+    if (row.kind === 'capital') {
+      const to = row.investmentId ? 'invested' : row.loanId ? 'debt' : 'assets';
+      // Money borrowed is not a debt paid off.
+      if (to !== 'debt' || amount.lt(0)) put[to] = put[to].minus(amount);
+      continue;
+    }
+    const received = row.kind === 'income';
+    if (received) income.total = income.total.plus(amount);
+    else {
+      // The interest on a loan has to be paid, whatever its category.
+      const purpose = row.purpose ?? (row.loanId ? 'need' : 'unsorted');
+      spent[purpose] = spent[purpose].minus(amount);
+      if (row.category) {
+        const before = byCategory.get(row.category)?.amount ?? none;
+        byCategory.set(row.category, { purpose, amount: before.minus(amount) });
+      }
+    }
+    if (row.party) {
+      const side = received ? people.in : people.out;
+      const key = normalize(row.party);
+      const before = side.get(key)?.amount ?? none;
+      side.set(key, {
+        name: row.party,
+        amount: received ? before.plus(amount) : before.minus(amount),
+      });
+    }
+  }
+  const held = sum(
+    (await listAccounts(db, workspaceId)).flatMap((a) => {
+      if (isZero(a.balance)) return [];
+      const value = convert(a.balance, a.currency, today);
+      if (!value) missing.add(a.currency);
+      return value ?? [];
+    }),
+  );
+  const top = (purpose: string) =>
+    [...byCategory]
+      .map(([name, value]) => ({ name, ...value }))
+      .filter((c) => c.purpose === purpose && c.amount.gt(0))
+      .sort((a, b) => b.amount.comparedTo(a.amount))[0] ?? null;
+  // Selling more than was bought in a month is not a negative investment.
+  const atLeastZero = (value: typeof none) => (value.lt(0) ? none : value);
+  const finished = month < today.slice(0, 7);
+  const result = judgeMonth({
+    income: income.total,
+    needs: spent.need,
+    wants: spent.want,
+    future: spent.future,
+    unsorted: spent.unsorted,
+    invested: atLeastZero(put.invested),
+    debt: put.debt,
+    assets: atLeastZero(put.assets),
+    held,
+    topNeed: top('need')?.name ?? null,
+    topWant: top('want'),
+    finished,
+  });
+  const money = (amount: Parameters<typeof toMoney>[0]) => toMoney(amount, currency);
+  const largest = (side: Map<string, Person>) =>
+    [...side.values()]
+      .filter((p) => p.amount.gt(0))
+      .sort((a, b) => b.amount.comparedTo(a.amount) || a.name.localeCompare(b.name))
+      .slice(0, PEOPLE)
+      .map((p) => ({ name: p.name, amount: money(p.amount) }));
+  return {
+    currency,
+    month,
+    finished,
+    verdict: result.verdict,
+    income: money(income.total),
+    spent: money(result.spent),
+    needs: money(spent.need),
+    wants: money(spent.want),
+    unsorted: money(spent.unsorted),
+    forward: money(result.forward),
+    kept: money(result.kept),
+    suggestions: result.suggestions.map((s) => ({
+      ...s,
+      amount: money(s.amount),
+      compare: s.compare && money(s.compare),
+    })),
+    paidTo: largest(people.out),
+    receivedFrom: largest(people.in),
+    missingRates: [...missing].sort(),
+  };
+}
+
 export const insightRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
   app.addHook('preParsing', requireAuth);
@@ -357,6 +499,27 @@ export const insightRoutes: FastifyPluginAsyncZod = async (app) => {
       const { workspaceId, userId } = currentWorkspace(request);
       const today = await todayFor(db, userId);
       return { data: await db.transaction((tx) => insights(tx, workspaceId, today), snapshot) };
+    },
+  );
+
+  app.get(
+    '/habits',
+    {
+      schema: {
+        tags,
+        summary: 'How the money of a month was used, with suggestions',
+        params: inWorkspace,
+        querystring: habitsQuerySchema,
+        response: ok(habitsSchema),
+      },
+    },
+    async (request) => {
+      const { workspaceId, userId } = currentWorkspace(request);
+      const today = await todayFor(db, userId);
+      const month = request.query.month ?? today.slice(0, 7);
+      return {
+        data: await db.transaction((tx) => habits(tx, workspaceId, today, month), snapshot),
+      };
     },
   );
 

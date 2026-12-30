@@ -116,7 +116,7 @@ test('accounts, spending, refunds, transfers and the overview agree', async ({ p
   await expect(accountRow(page, 'Visa')).toContainText('€200.00');
 
   await accountRow(page, 'Daily').getByRole('link').click();
-  await page.getByLabel('Search descriptions and notes').fill('jar');
+  await page.getByLabel('Search names, descriptions and notes').fill('jar');
   await page.keyboard.press('Enter');
   await expect(page.getByText('1 transaction', { exact: false }).first()).toBeVisible();
   await expect(row(page, 'Returned jar')).toBeVisible();
@@ -161,7 +161,7 @@ test('categories and archived accounts', async ({ page, request }) => {
   await expect(page.getByText('You already have a category with this name')).toBeVisible();
   await page.getByLabel('Category name').fill('Pets');
   await page.getByRole('button', { name: 'Add category' }).click();
-  await page.getByRole('button', { name: 'Rename Pets' }).click();
+  await page.getByRole('button', { name: 'Edit Pets' }).click();
   await drawer(page).getByLabel('Category name').fill('Animals');
   await save(page);
   await page.getByRole('button', { name: 'Delete Animals' }).click();

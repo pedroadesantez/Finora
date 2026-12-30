@@ -3,6 +3,7 @@ import {
   createTransactionSchema,
   listTransactionsSchema,
   OWNER_KINDS,
+  partySchema,
   transactionSchema,
   updateTransactionSchema,
   versionQuerySchema,
@@ -17,16 +18,18 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   lte,
   ne,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { Queryable, Transaction } from '../db/client';
 import { accounts, billPayments, categories, transactions } from '../db/schema';
 import { audit } from '../lib/audit';
@@ -68,6 +71,7 @@ function select(db: Queryable, where: SQL | undefined) {
       amount: transactions.amount,
       currency: transactions.currency,
       description: transactions.description,
+      party: transactions.party,
       notes: transactions.notes,
       version: transactions.version,
     })
@@ -261,6 +265,7 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
           ? or(
               ilike(transactions.description, likePattern(q.search)),
               ilike(transactions.notes, likePattern(q.search)),
+              ilike(transactions.party, likePattern(q.search)),
             )
           : undefined,
       );
@@ -299,6 +304,53 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         data: rows.map(present),
         meta: { page: q.page, pageSize: q.pageSize, total: total!.n },
+      };
+    },
+  );
+
+  app.get(
+    '/parties',
+    {
+      preParsing: read,
+      schema: {
+        tags: ['transactions'],
+        summary: 'People and companies in earlier entries, latest first',
+        params: inWorkspace,
+        response: ok(z.array(partySchema)),
+      },
+    },
+    async (request) => {
+      const latest = db
+        .selectDistinctOn(
+          [sql`lower(${transactions.party})`, sql`${transactions.kind} = 'income'`],
+          {
+            name: sql<string>`${transactions.party}`.as('name'),
+            income: sql<boolean>`${transactions.kind} = 'income'`.as('income'),
+            categoryId: transactions.categoryId,
+            date: transactions.occurredOn,
+          },
+        )
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.workspaceId, currentWorkspace(request).workspaceId),
+            isNull(transactions.deletedAt),
+            isNotNull(transactions.party),
+          ),
+        )
+        .orderBy(
+          sql`lower(${transactions.party})`,
+          sql`${transactions.kind} = 'income'`,
+          desc(transactions.occurredOn),
+          desc(transactions.createdAt),
+        )
+        .as('latest');
+      return {
+        data: await db
+          .select({ name: latest.name, income: latest.income, categoryId: latest.categoryId })
+          .from(latest)
+          .orderBy(desc(latest.date), latest.name)
+          .limit(300),
       };
     },
   );
@@ -371,7 +423,8 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
           .update(transactions)
           .set({ ...values, version: version + 1 })
           .where(eq(transactions.id, id));
-        const { accountId, categoryId, kind, status, occurredOn, amount, description } = before;
+        const { accountId, categoryId, kind, status, occurredOn, amount, description, party } =
+          before;
         await audit(tx, request, {
           userId,
           workspaceId,
@@ -379,7 +432,16 @@ export const transactionRoutes: FastifyPluginAsyncZod = async (app) => {
           entityType: 'transaction',
           entityId: id,
           metadata: {
-            before: { accountId, categoryId, kind, status, date: occurredOn, amount, description },
+            before: {
+              accountId,
+              categoryId,
+              kind,
+              status,
+              date: occurredOn,
+              amount,
+              description,
+              party,
+            },
             after: body,
           },
         });

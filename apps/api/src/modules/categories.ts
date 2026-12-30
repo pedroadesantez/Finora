@@ -2,6 +2,7 @@ import {
   categorySchema,
   createCategorySchema,
   DEFAULT_CATEGORIES,
+  DEFAULT_PURPOSES,
   updateCategorySchema,
 } from '@finora/shared';
 import { and, count, eq, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -19,13 +20,18 @@ export const addDefaultCategories = (
   workspaceId: string,
   defaults: Record<'expense' | 'income', readonly string[]> = DEFAULT_CATEGORIES,
 ) =>
-  db
-    .insert(categories)
-    .values(
-      (['expense', 'income'] as const).flatMap((kind) =>
-        defaults[kind].map((name) => ({ workspaceId, kind, name })),
-      ),
-    );
+  db.insert(categories).values(
+    (['expense', 'income'] as const).flatMap((kind) =>
+      defaults[kind].map((name) => ({
+        workspaceId,
+        kind,
+        name,
+        // Essentials and extras are about a person's own spending.
+        purpose:
+          kind === 'expense' && defaults === DEFAULT_CATEGORIES ? DEFAULT_PURPOSES[name] : null,
+      })),
+    ),
+  );
 
 const list = (db: Queryable, workspaceId: string, id?: string) =>
   db
@@ -33,6 +39,7 @@ const list = (db: Queryable, workspaceId: string, id?: string) =>
       id: categories.id,
       name: categories.name,
       kind: categories.kind,
+      purpose: categories.purpose,
       archived: sql<boolean>`${categories.archivedAt} is not null`,
       entryCount: count(transactions.id),
     })
@@ -96,7 +103,11 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
         db.transaction(async (tx) => {
           const [row] = await tx
             .insert(categories)
-            .values({ ...request.body, workspaceId })
+            .values({
+              ...request.body,
+              purpose: request.body.kind === 'expense' ? request.body.purpose : null,
+              workspaceId,
+            })
             .returning({ id: categories.id });
           await audit(tx, request, {
             userId,
@@ -129,13 +140,16 @@ export const categoryRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const { workspaceId, userId } = currentWorkspace(request);
       const { id } = request.params;
-      const { name, archived } = request.body;
+      const { name, archived, purpose } = request.body;
       await uniqueName(
         db.transaction(async (tx) => {
           const [row] = await tx
             .update(categories)
             .set({
               name,
+              ...(purpose !== undefined && {
+                purpose: sql`case when ${categories.kind} = 'expense' then ${purpose}::text end`,
+              }),
               ...(archived !== undefined && { archivedAt: archived ? new Date() : null }),
             })
             .where(and(eq(categories.id, id), eq(categories.workspaceId, workspaceId)))

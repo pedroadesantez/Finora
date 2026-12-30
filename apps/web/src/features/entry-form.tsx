@@ -1,9 +1,10 @@
-import { matchRule, todayIn } from '@finora/finance';
+import { matchRule, normalize, todayIn } from '@finora/finance';
 import {
   createTransactionSchema,
   createTransferSchema,
   ENTRY_KINDS,
   OWNER_KINDS,
+  type Party,
   type Transaction,
   type Transfer,
 } from '@finora/shared';
@@ -32,6 +33,7 @@ import {
   accountsQuery,
   categoriesQuery,
   categoryRulesQuery,
+  partiesQuery,
   transferQuery,
   useRefreshRecords,
   useWorkspace,
@@ -49,6 +51,14 @@ export const kindLabels = {
 } as const;
 export const isOwnerKind = (kind: string) => (OWNER_KINDS as readonly string[]).includes(kind);
 
+/** Transfers and the owner's money have two known sides. */
+const hasParty = (kind: string) => kind !== 'transfer' && !isOwnerKind(kind);
+const partyLabels: Partial<Record<Values['kind'], string>> = {
+  expense: 'Paid to',
+  income: 'Received from',
+  refund: 'Refund from',
+};
+
 const refundHint =
   'Money back for something you bought. It lowers your spending and is not income.';
 
@@ -62,6 +72,7 @@ interface Values {
   categoryId: string;
   date: string;
   pending: boolean;
+  party: string;
   description: string;
   notes: string;
 }
@@ -81,7 +92,8 @@ const resolverFor =
       amount,
       date: values.date,
       status: values.pending ? 'pending' : 'posted',
-      description: values.description,
+      // The name says enough when nothing else was filled in.
+      description: values.description.trim() || (hasParty(values.kind) ? values.party : ''),
       notes: values.notes.trim() || null,
     };
     const transfer = values.kind === 'transfer';
@@ -98,6 +110,7 @@ const resolverFor =
           kind: values.kind,
           accountId: values.accountId,
           categoryId: isOwnerKind(values.kind) ? null : values.categoryId || null,
+          party: hasParty(values.kind) ? values.party.trim() || null : null,
         });
     if (result.success) {
       const payload = { type: transfer ? 'transfer' : 'transaction', body: result.data } as Payload;
@@ -155,6 +168,7 @@ function LoadedForm({
   const accounts = useQuery(accountsQuery(workspace.id)).data ?? [];
   const categories = useQuery(categoriesQuery(workspace.id)).data ?? [];
   const rules = useQuery(categoryRulesQuery(workspace.id)).data;
+  const parties = useQuery(partiesQuery(workspace.id)).data ?? [];
   /** Someone picked the category, so rules leave it alone. */
   const [picked, setPicked] = useState(false);
   const refresh = useRefreshRecords();
@@ -181,14 +195,15 @@ function LoadedForm({
       categoryId: entry?.categoryId ?? '',
       date: record?.date ?? todayIn(settings.timezone),
       pending: record?.status === 'pending',
+      party: entry?.party ?? '',
       description: record?.description ?? '',
       notes: record?.notes ?? '',
     },
   });
   const { errors, isSubmitting } = form.formState;
-  const [kind, accountId, toAccountId, description] = useWatch({
+  const [kind, accountId, toAccountId, description, party] = useWatch({
     control: form.control,
-    name: ['kind', 'accountId', 'toAccountId', 'description'],
+    name: ['kind', 'accountId', 'toAccountId', 'description', 'party'],
   });
   const isTransfer = kind === 'transfer';
   const rule =
@@ -196,7 +211,7 @@ function LoadedForm({
       ? null
       : matchRule(
           (rules ?? []).filter((r) => !r.categoryArchived),
-          description,
+          description.trim() || party,
           kind === 'income' ? 'income' : 'expense',
         );
   const ruleCategory = rule?.categoryId ?? '';
@@ -204,6 +219,21 @@ function LoadedForm({
   useEffect(() => {
     if (!record && !picked) setValue('categoryId', ruleCategory);
   }, [record, picked, kind, ruleCategory, setValue]);
+  const typed = normalize(party);
+  const known = hasParty(kind)
+    ? parties
+        .filter((p) => p.income === (kind === 'income') && normalize(p.name).includes(typed))
+        .slice(0, 6)
+    : [];
+  const chooseParty = (choice: Party) => {
+    setValue('party', choice.name);
+    const usual = categories.find((c) => c.id === choice.categoryId && !c.archived);
+    // What someone picked, or a rule found, is worth more than a guess.
+    if (usual && !picked && !ruleCategory) {
+      setPicked(true);
+      setValue('categoryId', usual.id);
+    }
+  };
   const changeKind = () => {
     setPicked(false);
     setValue('categoryId', '');
@@ -336,8 +366,42 @@ function LoadedForm({
           {...form.register('receivedAmount')}
         />
       )}
+      {hasParty(kind) && (
+        <div>
+          <TextField
+            label={`${partyLabels[kind]} (optional)`}
+            autoComplete="off"
+            maxLength={80}
+            error={errors.party?.message}
+            {...form.register('party')}
+          />
+          {known.length > 0 && !known.some((p) => normalize(p.name) === typed) && (
+            <div
+              role="group"
+              aria-label="Names you used before"
+              className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 no-scrollbar"
+            >
+              {known.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => chooseParty(p)}
+                  className="min-h-10 shrink-0 rounded-full bg-sunken px-4 text-sm font-medium active:opacity-60"
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <TextField
         label="Description"
+        hint={
+          hasParty(kind)
+            ? 'What it was for. You can leave it out if you fill in the name.'
+            : undefined
+        }
         autoComplete="off"
         maxLength={140}
         error={errors.description?.message}

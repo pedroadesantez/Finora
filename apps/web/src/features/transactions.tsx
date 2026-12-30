@@ -78,7 +78,7 @@ export function TransactionsPage() {
             enterKeyHint="search"
             maxLength={100}
             defaultValue={params.get('search') ?? ''}
-            aria-label="Search descriptions and notes"
+            aria-label="Search names, descriptions and notes"
             placeholder="Search"
             className="min-h-12 w-full rounded-full border border-transparent bg-surface pr-4 pl-12 text-base placeholder:text-muted focus:border-accent focus:outline-none"
           />

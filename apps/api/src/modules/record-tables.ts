@@ -77,6 +77,8 @@ async function transactionTable(db: Queryable, workspaceId: string): Promise<Tab
       number(`Amount in ${currency}`),
       text('Status'),
       text('Notes'),
+      // Last, so that formulas on the columns before it keep working.
+      text('Paid to or received from'),
     ],
     ...newestFirst(
       rows.map(({ entry, account, category, other }) => {
@@ -94,6 +96,7 @@ async function transactionTable(db: Queryable, workspaceId: string): Promise<Tab
           converted && toMoney(converted, currency),
           capital(entry.status),
           entry.notes,
+          entry.party,
         ];
       }),
     ),

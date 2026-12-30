@@ -31,7 +31,9 @@ import {
   type Workbook,
   type CategoryRule,
   type Forecast,
+  type Habits,
   type Insights,
+  type Party,
   type RuleMatch,
   type RuleSuggestion,
 } from '@finora/shared';
@@ -129,6 +131,13 @@ export const reportQuery = (id: string, kind: ReportKind, from: string, to: stri
     queryFn: () => api<Report>(`/workspaces/${id}/reports/${kind}?from=${from}&to=${to}`),
   });
 export const insightsQuery = (id: string) => one<Insights>(id, 'insights');
+export const habitsQuery = (id: string, month: string) =>
+  queryOptions({
+    queryKey: ['records', id, 'insights', 'habits', month],
+    queryFn: () => api<Habits>(`/workspaces/${id}/insights/habits?month=${month}`),
+    placeholderData: keepPreviousData,
+  });
+export const partiesQuery = (id: string) => one<Party[]>(id, 'transactions', 'parties');
 export const forecastQuery = (id: string, days: number) =>
   queryOptions({
     queryKey: ['records', id, 'insights', 'forecast', days],

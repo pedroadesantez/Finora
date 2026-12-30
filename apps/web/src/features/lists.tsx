@@ -1,5 +1,10 @@
 import { todayIn } from '@finora/finance';
-import { createCategorySchema, exchangeRateInputSchema, type Category } from '@finora/shared';
+import {
+  createCategorySchema,
+  exchangeRateInputSchema,
+  PURPOSES,
+  type Category,
+} from '@finora/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
@@ -26,6 +31,8 @@ import { currencyOptions } from '../lib/util';
 
 const iconButton = 'icon-button';
 
+const purposes = { need: 'Essential', want: 'Extra', future: 'For your future' };
+
 /** Runs a change, reloads the records and says how it went. */
 function useChange() {
   const refresh = useRefreshRecords();
@@ -50,22 +57,34 @@ function useChange() {
 }
 
 function CategoryForm({ category, close }: { category?: Category; close?: () => void }) {
-  const { base } = useWorkspace();
+  const { base, isBusiness } = useWorkspace();
   const refresh = useRefreshRecords();
   const toast = useToast();
-  const form = useForm({
-    resolver: zodResolver(createCategorySchema),
-    defaultValues: { name: category?.name ?? '', kind: category?.kind ?? ('expense' as const) },
+  // An empty choice in the list means that nobody decided yet.
+  const schema = createCategorySchema.extend({
+    purpose: z.enum(['', ...PURPOSES]).transform((value) => value || null),
   });
+  const form = useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: category?.name ?? '',
+      kind: category?.kind ?? 'expense',
+      purpose: category?.purpose ?? ('' as const),
+    },
+  });
+  const kindNow = useWatch({ control: form.control, name: 'kind' });
   const { errors, isSubmitting } = form.formState;
-  const submit = form.handleSubmit(async ({ name, kind }) => {
+  const submit = form.handleSubmit(async ({ name, kind, purpose }) => {
     try {
       if (category)
-        await api(`${base}/categories/${category.id}`, { method: 'PATCH', body: { name } });
-      else await api(`${base}/categories`, { method: 'POST', body: { name, kind } });
+        await api(`${base}/categories/${category.id}`, {
+          method: 'PATCH',
+          body: { name, purpose },
+        });
+      else await api(`${base}/categories`, { method: 'POST', body: { name, kind, purpose } });
       await refresh();
       toast(category ? 'Changes saved' : 'Category added');
-      form.reset({ name: '', kind });
+      form.reset({ name: '', kind, purpose: '' });
       close?.();
     } catch (error) {
       showServerErrors(form, error);
@@ -90,6 +109,15 @@ function CategoryForm({ category, close }: { category?: Category; close?: () => 
           {...form.register('kind')}
         />
       )}
+      {kindNow === 'expense' && !isBusiness && (
+        <SelectField
+          label="What it is for"
+          placeholder="Not sorted yet"
+          options={Object.entries(purposes).map(([value, label]) => ({ value, label }))}
+          hint="Insights uses this to tell whether your money is well spent."
+          {...form.register('purpose')}
+        />
+      )}
       <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         {category ? 'Save changes' : 'Add category'}
       </Button>
@@ -98,25 +126,30 @@ function CategoryForm({ category, close }: { category?: Category; close?: () => 
 }
 
 function CategoryRow({ category }: { category: Category }) {
-  const { base, canWrite } = useWorkspace();
+  const { base, canWrite, isBusiness } = useWorkspace();
   const change = useChange();
-  const { id, name, archived, entryCount } = category;
+  const { id, name, kind, purpose, archived, entryCount } = category;
   const path = `${base}/categories/${id}`;
   return (
     <li className="flex min-h-14 items-center gap-1">
-      <span className="min-w-0 flex-1 truncate">
-        {name}
-        <span className="text-sm text-muted">
-          {archived && ' · Archived'}
-          {entryCount > 0 && ` · ${entryCount === 1 ? '1 entry' : `${entryCount} entries`}`}
+      <span className="min-w-0 flex-1 py-2">
+        <span className="block truncate">{name}</span>
+        <span className="block truncate text-[0.8125rem] text-muted">
+          {[
+            archived && 'Archived',
+            kind === 'expense' && !isBusiness && (purpose ? purposes[purpose] : 'Not sorted yet'),
+            entryCount > 0 && (entryCount === 1 ? '1 entry' : `${entryCount} entries`),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </span>
       {canWrite && (
         <>
           <Drawer
-            title="Rename category"
+            title="Edit category"
             trigger={
-              <button type="button" aria-label={`Rename ${name}`} className={iconButton}>
+              <button type="button" aria-label={`Edit ${name}`} className={iconButton}>
                 <Pencil size={18} aria-hidden />
               </button>
             }

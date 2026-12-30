@@ -423,6 +423,7 @@ export const billRoutes: FastifyPluginAsyncZod = async (app) => {
             // An archived category takes no new entries; the payment still has to go through.
             categoryId: category && !category.archivedAt ? category.id : null,
             description: bill.name,
+            party: null,
             notes: null,
           });
           const [row] = await tx

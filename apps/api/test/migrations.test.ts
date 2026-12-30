@@ -52,6 +52,7 @@ it('upgrades from every earlier phase and keeps the records', async () => {
     await migrateTo(7);
     await migrateTo(8);
     await migrateTo(9);
+    await migrateTo(10);
     await runMigrations(url, migrationsFolder);
     await runMigrations(url, migrationsFolder);
     const entries = await client.query(
@@ -63,6 +64,14 @@ it('upgrades from every earlier phase and keeps the records', async () => {
        join workspaces w on w.created_by = u.id join categories c on c.workspace_id = w.id group by 1, 2`,
     );
     expect(rows).toEqual([{ email: 'a@example.com', name: 'Personal', categories: 15 }]);
+    const purposes = await client.query(
+      `select purpose, count(*)::int as n from categories group by 1 order by 1`,
+    );
+    expect(purposes.rows).toEqual([
+      { purpose: 'need', n: 7 },
+      { purpose: 'want', n: 4 },
+      { purpose: null, n: 4 },
+    ]);
   } finally {
     await client.end();
   }

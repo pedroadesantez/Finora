@@ -71,6 +71,13 @@
       "when": 1798641768388,
       "tag": "0009_erase_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798653928944,
+      "tag": "0010_who_and_why",
+      "breakpoints": true
     }
   ]
 }

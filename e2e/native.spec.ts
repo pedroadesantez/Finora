@@ -35,12 +35,8 @@ test('inside the Android app, files, printing, colors and Back go through it', a
   expect(await back()).toBe('back');
   await page.getByRole('button', { name: 'Add account' }).click();
   await expect(drawer(page)).toBeVisible();
-  await expect
-    .poll(async () => {
-      const answer = await back();
-      return [answer, await drawer(page).count()];
-    })
-    .toEqual(['closed', 0]);
+  expect(await back()).toBe('closed');
+  await expect(drawer(page)).toHaveCount(0);
   await expect(page).toHaveURL('/accounts');
 
   await page.goto('/reports/income');

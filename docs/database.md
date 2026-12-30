@@ -45,4 +45,6 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 
 Every financial table has a required `workspace_id` and is only read through a checked membership. The foreign keys of `transactions` include the workspace, so the database itself refuses an entry that points at another workspace's account, category or transfer.
 
+`transactions.party` is who was paid or who paid, as free text. `categories.purpose` says what spending is for (`need`, `want`, `future`), and is empty until someone decides.
+
 `transactions` has `investment_id`, `asset_id`, `loan_id` and `invoice_id`. An entry of kind `capital` has exactly one of the first three, and no entry has more than one owner.

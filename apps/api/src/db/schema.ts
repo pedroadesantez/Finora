@@ -274,11 +274,17 @@ export const categories = pgTable(
     workspaceId: workspaceId(),
     kind: categoryKindEnum('kind').notNull(),
     name: text('name').notNull(),
+    /** What spending in it is for. Empty until someone decides. */
+    purpose: text('purpose', { enum: ['need', 'want', 'future'] }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     archivedAt: at('archived_at'),
   },
   (t) => [
+    check(
+      'categories_purpose',
+      sql`${t.purpose} is null or (${t.kind} = 'expense' and ${t.purpose} in ('need', 'want', 'future'))`,
+    ),
     unique('categories_identity').on(t.id, t.workspaceId),
     uniqueIndex('categories_name_key').on(t.workspaceId, t.kind, sql`lower(${t.name})`),
   ],
@@ -590,6 +596,8 @@ export const transactions = pgTable(
     amount: money('amount').notNull(),
     currency: char('currency', { length: 3 }).notNull(),
     description: text('description').notNull(),
+    /** Who was paid, or who paid. */
+    party: text('party'),
     notes: text('notes'),
     version: version(),
     createdBy: createdBy(),
