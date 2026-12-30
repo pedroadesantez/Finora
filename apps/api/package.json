@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "files": [
+    "dist",
+    "drizzle"
+  ],
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "esbuild src/server.ts src/migrate.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:@finora/shared=../../packages/shared/src/index.ts --alias:@finora/finance=../../packages/finance/src/index.ts --sourcemap --outdir=dist",

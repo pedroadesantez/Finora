@@ -21,16 +21,20 @@ In development no email is sent. Messages, with their links, are printed in the 
 
 ## Commands
 
-| Command            | What it does                                                               |
-| ------------------ | -------------------------------------------------------------------------- |
-| `pnpm dev`         | Starts the local database, the API (port 4000) and the web app (port 5173) |
-| `pnpm db:stop`     | Stops the local database, which otherwise keeps running                    |
-| `pnpm db:generate` | Writes a new SQL migration after a change to `apps/api/src/db/schema.ts`   |
-| `pnpm test`        | Unit and API tests                                                         |
-| `pnpm test:e2e`    | Browser tests in installed Chrome; run `pnpm build` first                  |
-| `pnpm typecheck`   | Checks types                                                               |
-| `pnpm lint`        | Checks code rules and formatting (`pnpm format` fixes formatting)          |
-| `pnpm build`       | Builds `apps/api/dist` and `apps/web/dist`                                 |
+| Command                | What it does                                                               |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `pnpm dev`             | Starts the local database, the API (port 4000) and the web app (port 5173) |
+| `pnpm db:stop`         | Stops the local database, which otherwise keeps running                    |
+| `pnpm db:generate`     | Writes a new SQL migration after a change to `apps/api/src/db/schema.ts`   |
+| `pnpm test`            | Unit and API tests                                                         |
+| `pnpm test:e2e`        | Browser tests in installed Chrome; run `pnpm build` first                  |
+| `pnpm typecheck`       | Checks types                                                               |
+| `pnpm lint`            | Checks code rules and formatting (`pnpm format` fixes formatting)          |
+| `pnpm build`           | Builds `apps/api/dist` and `apps/web/dist`                                 |
+| `pnpm release`         | Builds `release/`, a folder that runs on a server                          |
+| `pnpm release:check`   | Runs that folder in production mode, with a backup and restore             |
+| `pnpm backup <folder>` | Saves the database to a file                                               |
+| `pnpm restore <file>`  | Puts a backup into an empty database                                       |
 
 Tests create databases named `finora_test_*` and drop them afterwards. They never use `finora_dev`.
 
@@ -54,4 +58,6 @@ Tests create databases named `finora_test_*` and drop them afterwards. They neve
 
 - [Architecture, permissions and roadmap](docs/architecture.md)
 - [Database](docs/database.md)
+- [Running it on a server, backups and updates](docs/deployment.md)
+- [User guide](docs/user-guide.md)
 - API reference: <http://localhost:4000/api/docs> while `pnpm dev` runs. It is generated from the schemas and is off in production.

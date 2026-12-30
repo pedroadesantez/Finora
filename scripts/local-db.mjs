@@ -2,38 +2,16 @@
 // It never connects to, or changes, any other PostgreSQL server on this machine.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { program, root } from './postgres.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const local = join(root, '.local');
 const data = join(local, 'pgdata');
 const port = process.env.FINORA_PG_PORT ?? '5433';
-const exe = process.platform === 'win32' ? '.exe' : '';
 const [command, flag] = process.argv.slice(2);
 
-function binDir() {
-  const candidates = [process.env.PG_BIN];
-  for (const base of [
-    'C:/Program Files/PostgreSQL',
-    '/usr/lib/postgresql',
-    '/Library/PostgreSQL',
-  ]) {
-    if (!existsSync(base)) continue;
-    const versions = readdirSync(base).sort((a, b) => Number(b) - Number(a));
-    candidates.push(...versions.map((v) => join(base, v, 'bin')));
-  }
-  candidates.push('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin');
-  const found = candidates.find((dir) => dir && existsSync(join(dir, `initdb${exe}`)));
-  if (!found) {
-    throw new Error(
-      'PostgreSQL programs not found. Install PostgreSQL 16+ or set PG_BIN to its bin folder.',
-    );
-  }
-  return found;
-}
-const bin = (name) => join(binDir(), name + exe);
+const bin = program;
 const running = () =>
   spawnSync(bin('pg_ctl'), ['status', '-D', data], { stdio: 'ignore' }).status === 0;
 

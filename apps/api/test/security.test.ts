@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workspaceMemberships } from '../src/db/schema';
 import { describeError } from '../src/lib/log';
+import { backgroundPlugin } from '../src/plugins/background';
 import { createHarness, ORIGIN, PASSWORD, type Harness } from './harness';
 
 let h: Harness;
@@ -109,6 +111,36 @@ describe('passwords', () => {
       'Reset your Finora password',
       'Your Finora password was changed',
     ]);
+  });
+});
+
+describe('emails', () => {
+  const run = async (failures: number, delays: number[], stopAfter?: number) => {
+    let tries = 0;
+    const app = Fastify();
+    await app.register(
+      backgroundPlugin(
+        {
+          async send() {
+            if (++tries <= failures) throw new Error('Mail server is away');
+          },
+        },
+        delays,
+      ),
+    );
+    await app.ready();
+    app.deliver({ to: 'a@example.com', subject: 'Hello', text: 'Hi' });
+    if (stopAfter === undefined) await app.settled();
+    else await new Promise((done) => setTimeout(done, stopAfter));
+    await app.close();
+    return tries;
+  };
+  it('are tried again when the mail server is away', async () => {
+    expect(await run(2, [1, 1, 1])).toBe(3);
+    expect(await run(9, [1, 1])).toBe(3);
+  });
+  it('do not keep a stopping server waiting', async () => {
+    expect(await run(1, [60_000], 20)).toBe(2);
   });
 });
 

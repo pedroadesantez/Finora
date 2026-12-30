@@ -161,4 +161,4 @@ Member management has a permission but no routes yet. The personal workspace can
 7. **Reports: built**
 8. **Insights and automation: built**, without any outside AI service
 9. **Security and optimization: built**
-10. Deployment
+10. **Deployment: built and tested on one computer.** Not online yet: see [Running Finora on a server](deployment.md)
