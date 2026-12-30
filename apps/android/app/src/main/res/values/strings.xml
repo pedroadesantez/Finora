@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finora</string>
+    <string name="offline_title">Finora cannot be reached</string>
+    <string name="offline_text">Check your internet connection and try again.</string>
+    <string name="try_again">Try again</string>
+    <string name="saved">File saved</string>
+    <string name="not_saved">The file could not be saved</string>
+    <string name="no_app">No app on this phone can open that</string>
+</resources>

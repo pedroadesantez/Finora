@@ -6,6 +6,7 @@ import { router } from './app/router';
 import { ToastProvider } from './components/toast';
 import './index.css';
 import { ApiError, setUnauthenticatedHandler } from './lib/api';
+import { answerBackButton, showTheme } from './lib/native';
 import { sessionQuery } from './lib/session';
 
 const client = new QueryClient({
@@ -21,6 +22,9 @@ setUnauthenticatedHandler(() => {
   client.setQueryData(sessionQuery.queryKey, null);
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
 });
+
+answerBackButton();
+showTheme(document.documentElement.dataset.theme === 'dark');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

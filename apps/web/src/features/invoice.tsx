@@ -19,6 +19,7 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { checkedBy, showServerErrors, useAct } from '../lib/forms';
+import { printPage } from '../lib/native';
 import {
   amountExample,
   formatDate,
@@ -277,7 +278,7 @@ function Actions({ invoice }: { invoice: Invoice }) {
         </Drawer>
       )}
       {direction === 'sale' && !draft && (
-        <Button variant="secondary" onClick={() => window.print()}>
+        <Button variant="secondary" onClick={printPage}>
           <Printer size={20} aria-hidden /> Print or save as PDF
         </Button>
       )}

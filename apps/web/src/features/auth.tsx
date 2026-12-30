@@ -104,6 +104,9 @@ function ResendButton({ email }: { email: string }) {
 }
 
 export function AccountDeletedPage() {
+  const client = useQueryClient();
+  // Nothing of the person stays in memory. Not earlier: the pages they came from still need it.
+  useEffect(() => client.clear(), [client]);
   return (
     <Page
       title="Your account was deleted"

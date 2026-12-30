@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { deleteUserSchema } from '@finora/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
@@ -15,7 +14,7 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { showServerErrors } from '../lib/forms';
-import { sessionQuery, useAccount } from '../lib/session';
+import { useAccount } from '../lib/session';
 import { codeField, useTwoStep } from './two-step';
 
 const schema = deleteUserSchema.extend({
@@ -23,7 +22,6 @@ const schema = deleteUserSchema.extend({
 });
 
 function DeleteForm({ needsCode }: { needsCode: boolean }) {
-  const client = useQueryClient();
   const navigate = useNavigate();
   const { workspaces } = useAccount();
   const businesses = workspaces.filter((w) => w.kind === 'business' && w.role === 'owner');
@@ -39,9 +37,6 @@ function DeleteForm({ needsCode }: { needsCode: boolean }) {
         body: { password, code: code || undefined },
       });
       await navigate('/account-deleted', { replace: true });
-      // Nothing of the person stays in the memory of this page.
-      client.clear();
-      client.setQueryData(sessionQuery.queryKey, null);
     } catch (error) {
       showServerErrors(form, error);
     }

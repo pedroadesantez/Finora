@@ -1,5 +1,6 @@
 import type { Settings } from '@finora/shared';
 import { useEffect } from 'react';
+import { showTheme } from './native';
 
 /** Applies the saved theme and follows the device while the choice is "system". */
 export function useTheme(theme: Settings['theme'] | undefined) {
@@ -14,6 +15,7 @@ export function useTheme(theme: Settings['theme'] | undefined) {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'system' && media.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      showTheme(dark);
     };
     apply();
     media.addEventListener('change', apply);

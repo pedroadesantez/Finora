@@ -21,6 +21,13 @@ export const test = base.extend({
     const [a, b, c] = randomBytes(3);
     await use({ 'x-forwarded-for': `10.${a}.${b}.${c}` });
   },
+  // React recovers from some errors without a trace on the page, so every test looks for them.
+  page: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await use(page);
+    expect(errors, 'errors on the page').toEqual([]);
+  },
 });
 export { expect };
 
@@ -33,7 +40,8 @@ export async function emailedLink(email: string, path: string) {
   await expect
     .poll(() => {
       for (const file of readdirSync(OUTBOX)
-        .filter((name) => name.endsWith('.json'))
+        // Names start with the time. Messages of earlier runs are left alone.
+        .filter((name) => name.endsWith('.json') && parseInt(name) > Date.now() - 600_000)
         .sort()
         .reverse()) {
         const message = JSON.parse(readFileSync(join(OUTBOX, file), 'utf8'));

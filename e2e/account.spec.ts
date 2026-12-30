@@ -21,6 +21,10 @@ test('two-step sign-in: turn on, sign in, recover and turn off', async ({ page, 
   await expect(qr).toBeVisible();
   // Kept so that the picture can be read with a real scanner.
   await qr.screenshot({ path: 'test-results/screens/two-step-qr.png' });
+  await expect(drawer(page).getByRole('link', { name: /On this phone/ })).toHaveAttribute(
+    'href',
+    `otpauth://totp/Finora:${encodeURIComponent(email)}?secret=${key}&issuer=Finora`,
+  );
   await inspect(page, 'two-step-setup');
   const code = (offset = 0) => codeFor(key, stepAt(Date.now()) + offset);
   await drawer(page).getByRole('button', { name: 'Turn on' }).click();

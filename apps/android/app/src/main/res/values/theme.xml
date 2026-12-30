@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same colors as in apps/web/src/index.css. -->
+    <color name="canvas">#FFFFFF</color>
+    <color name="ink">#14201F</color>
+    <color name="accent">#0B6469</color>
+    <color name="brand">#0B6469</color>
+    <style name="Finora" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

@@ -8,6 +8,7 @@ import { useToast } from '../components/toast';
 import { Button, LoadError, Loading, PageHeader, TextField } from '../components/ui';
 import { download, fileName, XLSX } from '../lib/files';
 import { formatDate, formatMoney, formatMonth, formatNumber } from '../lib/money';
+import { printPage } from '../lib/native';
 import { PERIODS, periodDates, type Period } from '../lib/periods';
 import { reportQuery, useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
@@ -181,7 +182,7 @@ function Body({ report, title }: { report: Report; title: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3 print:hidden">
-          <Button variant="secondary" onClick={() => window.print()}>
+          <Button variant="secondary" onClick={printPage}>
             Print or save as PDF
           </Button>
           <Button variant="secondary" busy={busy} onClick={() => void save('xlsx')}>

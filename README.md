@@ -61,4 +61,5 @@ Tests create databases named `finora_test_*` and drop them afterwards. They neve
 - [Database](docs/database.md)
 - [Running it on a server, backups and updates](docs/deployment.md)
 - [User guide](docs/user-guide.md)
+- [Android app](docs/android.md)
 - API reference: <http://localhost:4000/api/docs> while `pnpm dev` runs. It is generated from the schemas and is off in production.

@@ -158,6 +158,11 @@ function ScanStep({ setup, onDone }: { setup: TwoStepSetup; onDone: (codes: stri
       {errors.root && <Notice kind="error">{errors.root.message}</Notice>}
       <p>Scan this with your authenticator app.</p>
       <QrCode text={setup.link} />
+      <p>
+        <a href={setup.link} className="font-semibold text-accent underline underline-offset-4">
+          On this phone? Open your authenticator app
+        </a>
+      </p>
       <div>
         <p className="text-muted">Cannot scan it? Enter this key in the app instead:</p>
         <p data-testid="setup-key" className="mt-1 font-mono break-words">

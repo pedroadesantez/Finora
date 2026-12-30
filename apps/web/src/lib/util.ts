@@ -39,6 +39,7 @@ export const timeZoneOptions = (current: string) =>
 /** A short device name for the session list. */
 export function describeDevice(userAgent: string | null) {
   if (!userAgent) return 'Unknown device';
+  if (/FinoraApp\//.test(userAgent)) return 'Finora app on Android';
   const browser = /Edg\//.test(userAgent)
     ? 'Edge'
     : /Firefox\//.test(userAgent)
