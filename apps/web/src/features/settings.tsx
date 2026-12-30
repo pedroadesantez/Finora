@@ -35,6 +35,8 @@ import { useWorkspace } from '../lib/records';
 import { useAccount, useUpdateAccount } from '../lib/session';
 import { countryOptions, currencyOptions, cx, describeDevice, timeZoneOptions } from '../lib/util';
 import { AddBusiness } from './business';
+import { DeleteAccount } from './delete-account';
+import { TwoStepSettings } from './two-step';
 
 const tabs = [
   ['profile', 'Profile'],
@@ -427,8 +429,17 @@ export function SecurityPage() {
           />
         </SettingsForm>
       </Section>
+      <Section
+        title="Two-step sign-in"
+        description="Besides your password, a code from your phone. Signs you out on your other devices when you turn it on."
+      >
+        <TwoStepSettings />
+      </Section>
       <Section title="Active sessions" description="Devices signed in to your account.">
         <SessionList />
+      </Section>
+      <Section title="Delete your account" description="Erases everything you recorded, for good.">
+        <DeleteAccount />
       </Section>
     </>
   );

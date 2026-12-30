@@ -6,6 +6,7 @@ import {
   AuthLayout,
   ForgotPasswordPage,
   ResetPasswordPage,
+  AccountDeletedPage,
   SignedOutOnly,
   SignInPage,
   SignUpPage,
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
           },
           { path: 'verify-email', element: <VerifyEmailPage /> },
           { path: 'reset-password', element: <ResetPasswordPage /> },
+          { path: 'account-deleted', element: <AccountDeletedPage /> },
         ],
       },
       {

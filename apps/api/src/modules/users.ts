@@ -1,5 +1,6 @@
 import {
   changePasswordSchema,
+  deleteUserSchema,
   sessionSchema,
   settingsSchema,
   updateProfileSchema,
@@ -12,13 +13,15 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { authTokens, sessions, userSettings, users } from '../db/schema';
 import { audit } from '../lib/audit';
-import { hashPassword, verifyPassword } from '../lib/crypto';
-import { AppError, notFound } from '../lib/errors';
+import { hashPassword } from '../lib/crypto';
+import { notFound } from '../lib/errors';
 import { noContent, ok } from '../lib/http';
-import { clear, consume } from '../lib/throttle';
-import { currentUser, IDLE_LIFETIME, requireAuth } from '../plugins/auth';
+import { clear } from '../lib/throttle';
+import { clearSessionCookie, currentUser, IDLE_LIFETIME, requireAuth } from '../plugins/auth';
 import { passwordChanged } from './auth';
 import { settingsColumns } from './account-context';
+import { eraseUser } from './erase';
+import { codeLimits, confirmPassword, countCode, useCode } from './two-step';
 
 export const userRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -93,18 +96,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { userId, sessionId } = currentUser(request);
       const { currentPassword, newPassword } = request.body;
-      const limits = [{ key: `password:${userId}`, max: 10, minutes: 15 }];
-      await consume(db, limits);
-      const [user] = await db
-        .select({ hash: users.passwordHash, email: users.email })
-        .from(users)
-        .where(eq(users.id, userId));
-      if (!(await verifyPassword(user?.hash, currentPassword))) {
-        throw new AppError(400, 'WRONG_PASSWORD', 'Your current password is incorrect.', {
-          currentPassword: 'This password is incorrect',
-        });
-      }
-      await clear(db, limits);
+      const email = await confirmPassword(db, userId, currentPassword, 'currentPassword');
       const passwordHash = await hashPassword(newPassword);
       await db.transaction(async (tx) => {
         await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
@@ -122,7 +114,41 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
           entityId: userId,
         });
       });
-      app.deliver(passwordChanged(user!.email, app.config.APP_ORIGIN));
+      app.deliver(passwordChanged(email, app.config.APP_ORIGIN));
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.post(
+    '/me/delete',
+    {
+      schema: {
+        tags: ['users'],
+        summary: 'Delete your account and every record in it, for good',
+        body: deleteUserSchema,
+        response: noContent,
+      },
+    },
+    async (request, reply) => {
+      const { userId } = currentUser(request);
+      const { password, code } = request.body;
+      const email = await confirmPassword(db, userId, password);
+      await countCode(db, userId, code);
+      await db.transaction(async (tx) => {
+        await useCode(app, tx, userId, code);
+        await eraseUser(tx, userId);
+      });
+      await clear(db, codeLimits(userId));
+      // Outside the database, so that it can be done again after restoring an older backup.
+      request.log.info({ userId }, 'An account was deleted');
+      app.deliver({
+        to: email,
+        subject: 'Your Finora account was deleted',
+        text:
+          'Your Finora account and all records in it were deleted. This cannot be undone.\n\n' +
+          'Copies in backups disappear when those backups are replaced.',
+      });
+      clearSessionCookie(request, reply);
       return reply.code(204).send(null);
     },
   );

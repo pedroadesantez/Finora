@@ -38,6 +38,7 @@ import { netWorthRoutes } from './modules/net-worth';
 import { notificationRoutes } from './modules/notifications';
 import { transactionRoutes } from './modules/transactions';
 import { transferRoutes } from './modules/transfers';
+import { twoStepRoutes } from './modules/two-step';
 import { userRoutes } from './modules/users';
 import { categoryRuleRoutes } from './modules/category-rules';
 import { insightRoutes } from './modules/insights';
@@ -179,6 +180,7 @@ export async function buildApp(deps: { config: Config; db: Database; mailer: Mai
       });
       await api.register(authRoutes, { prefix: '/auth' });
       await api.register(userRoutes, { prefix: '/users' });
+      await api.register(twoStepRoutes, { prefix: '/users/me/two-step' });
       await api.register(workspaceRoutes, { prefix: '/workspaces' });
       const records = {
         accounts: accountRoutes,

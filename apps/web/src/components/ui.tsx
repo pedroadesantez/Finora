@@ -274,15 +274,21 @@ export function Logo() {
 export function Drawer({
   trigger,
   title,
+  onClose,
   children,
 }: {
   trigger: ReactNode;
   title: string;
+  onClose?: () => void;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const change = (value: boolean) => {
+    setOpen(value);
+    if (!value) onClose?.();
+  };
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-30 bg-black/50" />
@@ -302,7 +308,7 @@ export function Drawer({
               <X aria-hidden />
             </Dialog.Close>
           </div>
-          {children(() => setOpen(false))}
+          {children(() => change(false))}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

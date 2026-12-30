@@ -46,7 +46,30 @@ export const signUpSchema = z.object({
   baseCurrency: currencySchema,
   timezone: timezoneSchema.default('UTC'),
 });
-export const signInSchema = z.object({ email: emailSchema, password: passwordInput });
+/** From an authenticator app, or a recovery code. Spaces, hyphens and capitals do not matter. */
+export const signInCodeSchema = z
+  .string()
+  .max(40, 'This code is too long')
+  .transform((value) => value.replace(/[\s-]/g, '').toUpperCase());
+const requiredCode = signInCodeSchema.pipe(z.string().min(1, 'Enter the code'));
+export const signInSchema = z.object({
+  email: emailSchema,
+  password: passwordInput,
+  code: signInCodeSchema.optional(),
+});
+export const passwordOnlySchema = z.object({ password: passwordInput });
+export const codeOnlySchema = z.object({ code: requiredCode });
+export const passwordAndCodeSchema = z.object({ password: passwordInput, code: requiredCode });
+export const deleteUserSchema = z.object({
+  password: passwordInput,
+  code: signInCodeSchema.optional(),
+});
+export const twoStepSchema = z.object({
+  enabled: z.boolean(),
+  recoveryCodesLeft: z.number().int(),
+});
+export const twoStepSetupSchema = z.object({ secret: z.string(), link: z.string() });
+export const recoveryCodesSchema = z.object({ recoveryCodes: z.array(z.string()) });
 export const emailOnlySchema = z.object({ email: emailSchema });
 export const tokenOnlySchema = z.object({ token: tokenSchema });
 export const resetPasswordSchema = z.object({ token: tokenSchema, password: newPasswordSchema });
@@ -117,6 +140,9 @@ export const errorSchema = z.object({
   }),
 });
 
+export type TwoStep = z.infer<typeof twoStepSchema>;
+export type TwoStepSetup = z.infer<typeof twoStepSetupSchema>;
+export type RecoveryCodes = z.infer<typeof recoveryCodesSchema>;
 export type User = z.infer<typeof userSchema>;
 export type Settings = z.infer<typeof settingsSchema>;
 export type Workspace = z.infer<typeof workspaceSchema>;

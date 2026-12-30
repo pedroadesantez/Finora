@@ -33,7 +33,8 @@ The browser reaches the API on its own origin: through the Vite proxy in develop
 - **The log never holds the values of a query.** `lib/log.ts` keeps the text of a failed query, its error code and the table, without amounts, emails or hashes.
 - **Limits:** a query may take 30 seconds and a request 2 minutes. A body may be 1 MB, or 5 MB of workbook.
 - **Compression** is only for the files of the web app, written during the build. API answers are not compressed, because their size could then give away secrets in them.
-- **Not built:** two-step sign-in, and deleting your own account.
+- **Two-step sign-in** uses the codes of an authenticator app (RFC 6238). It is asked for only after the right password, and no session exists before that. Each code works once: using it raises `last_step` in the same statement that checks it. Ten guesses in 15 minutes and thirty a day are allowed. The app's key is encrypted with `SECRET_KEY`; recovery codes are stored as keyed hashes. A password reset by email does not turn it off.
+- **Deleting an account** erases it, unlike other deletions, which only mark a record. `modules/erase.ts` lists the tables, and `test/privacy.test.ts` fails when a new table is missing or in the wrong order. Someone who shares a business has to delete it first.
 
 ## Speed
 
@@ -54,7 +55,7 @@ The browser reaches the API on its own origin: through the Vite proxy in develop
 | Change workspace, members  |        |        |  yes  |  yes  |
 | Delete workspace           |        |        |       |  yes  |
 
-Member management has a permission but no routes yet. The personal workspace cannot be deleted.
+Member management has a permission but no routes yet. The personal workspace is deleted only together with the account.
 
 ## Money rules
 
@@ -141,7 +142,7 @@ Member management has a permission but no routes yet. The personal workspace can
 - Paying a bill locks the bill, then the account. Investments, assets, loans and invoices are also locked before the account. Code that needs both locks keeps that order.
 - Writing an entry locks its accounts, so an account cannot be archived or deleted at the same moment.
 - Only an account with a zero balance and nothing pending can be archived. Its entries are then frozen until it is restored.
-- An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted.
+- An account's type and currency are fixed. Deleted accounts, transactions and transfers are kept in the database, marked as deleted, until their owner deletes the whole account.
 
 ## Adding a module
 

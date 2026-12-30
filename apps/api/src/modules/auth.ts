@@ -25,6 +25,7 @@ import { clear, consume, type Limit } from '../lib/throttle';
 import { clearSessionCookie, currentUser, requireAuth, startSession } from '../plugins/auth';
 import { addDefaultCategories } from './categories';
 import { getAccountContext } from './account-context';
+import { codeLimits, countCode, recoveryCodesLeft, recoveryCodeUsed, useCode } from './two-step';
 
 type Purpose = 'verify_email' | 'reset_password';
 const LIFETIME: Record<Purpose, number> = {
@@ -244,7 +245,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => {
-      const { email, password } = request.body;
+      const { email, password, code } = request.body;
       // The per-address limit is lower, so one attacker cannot easily lock the real owner out.
       const limits: Limit[] = [
         { key: `sign-in:${email}:${request.ip}`, max: 10, minutes: 15 },
@@ -263,7 +264,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
           'Confirm your email address before signing in.',
         );
       }
-      await db.transaction(async (tx) => {
+      await countCode(db, user.id, code);
+      const factor = await db.transaction(async (tx) => {
         // The password may have been changed while it was being checked.
         const [current] = await tx
           .select({ hash: users.passwordHash })
@@ -271,14 +273,21 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
           .where(and(eq(users.id, user.id), isNull(users.deletedAt)))
           .for('share');
         if (current?.hash !== user.passwordHash) throw wrongCredentials();
+        const factor = await useCode(app, tx, user.id, code);
         const sessionId = await startSession(tx, request, reply, user.id);
         await audit(tx, request, {
           userId: user.id,
           action: 'session.started',
           entityType: 'session',
           entityId: sessionId,
+          metadata: { secondStep: factor ?? 'none' },
         });
+        return factor;
       });
+      if (factor) await clear(db, codeLimits(user.id));
+      if (factor === 'recovery') {
+        app.deliver(recoveryCodeUsed(user.email, await recoveryCodesLeft(db, user.id)));
+      }
       return { data: await getAccountContext(db, user.id) };
     },
   );
@@ -341,7 +350,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const passwordHash = await hashPassword(request.body.password);
-      const email = await db.transaction(async (tx) => {
+      const { userId, email } = await db.transaction(async (tx) => {
         const userId = await redeemToken(tx, request.body.token, 'reset_password');
         // Opening the link also proves that the person controls the mailbox.
         const [user] = await tx
@@ -360,8 +369,10 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
           entityType: 'user',
           entityId: userId,
         });
-        return user!.email;
+        return { userId, email: user!.email };
       });
+      // Someone who only knew the old password may have used up the attempts.
+      await clear(db, codeLimits(userId));
       app.deliver(passwordChanged(email, config.APP_ORIGIN));
       clearSessionCookie(request, reply);
       return reply.code(204).send(null);

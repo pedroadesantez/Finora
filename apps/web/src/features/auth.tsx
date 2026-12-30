@@ -103,6 +103,19 @@ function ResendButton({ email }: { email: string }) {
   );
 }
 
+export function AccountDeletedPage() {
+  return (
+    <Page
+      title="Your account was deleted"
+      intro="Everything you recorded was erased. You will get an email about it."
+    >
+      <p>
+        <TextLink to="/sign-up">Create a new account</TextLink>
+      </p>
+    </Page>
+  );
+}
+
 export function SignUpPage() {
   const [sentTo, setSentTo] = useState<string>();
   const form = useForm<z.input<typeof signUpSchema>, unknown, z.output<typeof signUpSchema>>({
@@ -191,24 +204,70 @@ export function SignUpPage() {
 export function SignInPage() {
   const client = useQueryClient();
   const [unverified, setUnverified] = useState<string>();
+  const [needsCode, setNeedsCode] = useState(false);
   const state = useLocation().state as { notice?: string } | null;
-  const form = useForm({
+  const form = useForm<z.input<typeof signInSchema>, unknown, z.output<typeof signInSchema>>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', code: '' },
   });
   const { errors, isSubmitting } = form.formState;
-  const submit = form.handleSubmit(async (values) => {
+  const startOver = () => {
+    setNeedsCode(false);
+    form.resetField('code');
+    form.resetField('password');
+  };
+  const submit = form.handleSubmit(async ({ code, ...rest }) => {
+    const values = { ...rest, code: code || undefined };
+    if (needsCode && !code) {
+      form.setError('code', { message: 'Enter the code' }, { shouldFocus: true });
+      return;
+    }
     setUnverified(undefined);
     try {
       const account = await api<AccountContext>('/auth/sign-in', { method: 'POST', body: values });
       // SignedOutOnly sees the new session and moves on to the requested page.
       client.setQueryData(sessionQuery.queryKey, account);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'TWO_STEP_REQUIRED') {
+        setNeedsCode(true);
+        return;
+      }
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED')
         setUnverified(values.email);
+      // The password was changed in the meantime: only the first step can help.
+      if (error instanceof ApiError && error.code === 'INVALID_CREDENTIALS') startOver();
       showServerErrors(form, error);
     }
   });
+  if (needsCode) {
+    return (
+      <Page
+        title="Enter your code"
+        intro="Open your authenticator app and enter the code for Finora."
+      >
+        <form onSubmit={submit} noValidate className="space-y-5">
+          {errors.root && <Notice kind="error">{errors.root.message}</Notice>}
+          <TextField
+            label="Code"
+            autoComplete="one-time-code"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+            className="tracking-wider tabular-nums"
+            hint="No phone? Enter one of your recovery codes."
+            error={errors.code?.message}
+            {...form.register('code')}
+          />
+          <Button type="submit" busy={isSubmitting} className="w-full">
+            Sign in
+          </Button>
+        </form>
+        <Button variant="quiet" onClick={startOver}>
+          Use another account
+        </Button>
+      </Page>
+    );
+  }
   return (
     <Page
       title="Sign in"

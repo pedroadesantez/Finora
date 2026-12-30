@@ -23,6 +23,17 @@ export async function adminQuery(sql: string) {
   }
 }
 
+/** Tries again while a cleanup process of PostgreSQL is in it, which only an administrator may stop. */
+async function dropDatabase(name: string, tries = 20): Promise<void> {
+  try {
+    await adminQuery(`drop database if exists ${name} with (force)`);
+  } catch (error) {
+    if ((error as { code?: string }).code !== '42501' || tries <= 1) throw error;
+    await new Promise((done) => setTimeout(done, 500));
+    await dropDatabase(name, tries - 1);
+  }
+}
+
 /** Creates a new, randomly named database, so tests never touch existing data. */
 export async function createTestDatabase(template?: string) {
   const name = `finora_test_${randomBytes(6).toString('hex')}`;
@@ -33,6 +44,6 @@ export async function createTestDatabase(template?: string) {
   return {
     name,
     url: url.href,
-    drop: () => adminQuery(`drop database if exists ${name} with (force)`),
+    drop: () => dropDatabase(name),
   };
 }

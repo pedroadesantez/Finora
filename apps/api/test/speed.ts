@@ -15,6 +15,8 @@ const ORIGIN = 'http://localhost:5173';
 const TARGET_MS = 750;
 /** Reports over all ten years, and 20,000 rows for a spreadsheet, may take longer. */
 const LARGE_TARGET_MS = 2000;
+/** Erasing 200,000 entries happens once. A request may take two minutes. */
+const DELETE_TARGET_MS = 60_000;
 const RUNS = 3;
 
 const database = await createTestDatabase();
@@ -198,7 +200,16 @@ try {
       `${middle > target ? 'SLOW' : '    '} ${middle.toFixed(0).padStart(6)} ms ${(size / 1024).toFixed(0).padStart(6)} KB  ${name}`,
     );
   }
-  console.log(`\n${slow} of ${checks.length} above their target`);
+  if ('delete the account'.includes(only)) {
+    const start = performance.now();
+    await call('POST', '/users/me/delete', { password });
+    const time = performance.now() - start;
+    if (time > DELETE_TARGET_MS) slow++;
+    console.log(
+      `${time > DELETE_TARGET_MS ? 'SLOW' : '    '} ${time.toFixed(0).padStart(6)} ms      0 KB  delete the account`,
+    );
+  }
+  console.log(`\n${slow} of ${checks.length + 1} above their target`);
 } finally {
   await app.close();
   await pool.end();

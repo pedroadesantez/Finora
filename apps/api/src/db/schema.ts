@@ -109,6 +109,34 @@ export const authTokens = pgTable(
   ],
 );
 
+/** Two-step sign-in. It is on once a first code was confirmed. */
+export const twoStep = pgTable('two_step', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** Encrypted with SECRET_KEY, because the server needs it to check codes. */
+  secret: text('secret').notNull(),
+  confirmedAt: at('confirmed_at'),
+  /** The 30 seconds of the last code used. Neither it nor an earlier one works again. */
+  lastStep: integer('last_step'),
+  createdAt: createdAt(),
+});
+
+/** For signing in without the phone. Each works once, and only a keyed hash is stored. */
+export const recoveryCodes = pgTable(
+  'recovery_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: at('used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('recovery_codes_user_code_key').on(t.userId, t.codeHash)],
+);
+
 /** Attempt counters shared by every API instance. Keys are hashed. */
 export const authThrottles = pgTable('auth_throttles', {
   key: text('key').primaryKey(),
@@ -608,6 +636,19 @@ export const transactions = pgTable(
       .on(t.accountId, t.occurredOn)
       .where(sql`${t.deletedAt} is null`),
     index('transactions_category_idx').on(t.categoryId),
+    // Few entries have these. Without an index, erasing one of the others reads every entry.
+    index('transactions_investment_idx')
+      .on(t.investmentId)
+      .where(sql`${t.investmentId} is not null`),
+    index('transactions_asset_idx')
+      .on(t.assetId)
+      .where(sql`${t.assetId} is not null`),
+    index('transactions_loan_idx')
+      .on(t.loanId)
+      .where(sql`${t.loanId} is not null`),
+    index('transactions_invoice_idx')
+      .on(t.invoiceId)
+      .where(sql`${t.invoiceId} is not null`),
     foreignKey({
       name: 'transactions_investment_fk',
       columns: [t.investmentId, t.workspaceId],
@@ -1008,6 +1049,12 @@ export const loanEntries = pgTable(
       foreignColumns: [transactions.id, transactions.workspaceId],
     }),
     index('loan_entries_loan_idx').on(t.loanId, t.occurredOn),
+    index('loan_entries_principal_idx')
+      .on(t.principalTransactionId)
+      .where(sql`${t.principalTransactionId} is not null`),
+    index('loan_entries_interest_idx')
+      .on(t.interestTransactionId)
+      .where(sql`${t.interestTransactionId} is not null`),
     check(
       'loan_entries_direction',
       sql`case ${t.kind} when 'payment' then ${t.principal} <= 0 and ${t.interest} >= 0 and ${t.principal} <> ${t.interest} when 'borrow' then ${t.principal} > 0 and ${t.interest} = 0 else ${t.principal} <> 0 and ${t.interest} = 0 end`,

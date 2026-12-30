@@ -56,4 +56,5 @@ Every account has its own currency. Enter rates in **Settings → Exchange rates
 - **Settings → Security** shows where you are signed in, and lets you end those sessions and change your password. You get an email whenever the password changes.
 - Forgot it? Choose **Forgot your password?** when signing in.
 - Finora does not connect to your bank, and sends your financial data to no other service.
-- You cannot delete your account yourself yet. Ask whoever runs your Finora.
+- **Two-step sign-in** is worth turning on, in **Settings → Security**. Besides your password, you then need a code from an authenticator app on your phone. Save the recovery codes: each signs you in once if you lose the phone.
+- **Delete account**, on the same page, erases everything you recorded, businesses included. Nobody can bring it back, so export what you want to keep first.

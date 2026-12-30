@@ -41,7 +41,7 @@ pnpm release:check   # needs the local database, Chrome and openssl; takes about
    node apps/api/dist/server.js
    ```
 
-Finora refuses to start in production without an `https` address and a mail server.
+Finora refuses to start in production without an `https` address, a mail server and a `SECRET_KEY`.
 
 ### Keep it running
 
@@ -76,7 +76,7 @@ finora.example.com {
 }
 ```
 
-With nginx, also allow larger requests, because a spreadsheet can be 5 MB: `client_max_body_size 8m;`.
+With nginx, also allow larger requests, because a spreadsheet can be 5 MB: `client_max_body_size 8m;`, and longer answers, because deleting an account with a very long history can take a minute: `proxy_read_timeout 120s;`.
 
 `TRUST_PROXY_HOPS` is the number of proxies in front of Finora: 1 for the setup above, 2 with a service such as Cloudflare before it. If it is too high, visitors can fake their address and get around the sign-in limits. If it is too low, all visitors share one limit.
 
@@ -84,17 +84,18 @@ The systemd, Caddy and nginx examples have not been run as part of this project.
 
 ## Settings
 
-| Name               | Meaning                                                                     |
-| ------------------ | --------------------------------------------------------------------------- |
-| `DATABASE_URL`     | The database. Add `?sslmode=verify-full` when it is on another computer     |
-| `APP_ORIGIN`       | The address people open                                                     |
-| `API_HOST`         | `127.0.0.1`, so that only the proxy reaches Finora                          |
-| `API_PORT`         | The port the proxy passes requests to                                       |
-| `TRUST_PROXY_HOPS` | Number of proxies in front, see above                                       |
-| `WEB_DIST`         | `apps/web/dist`                                                             |
-| `SMTP_URL`         | The mail server. Use `smtps://`, or `smtp://…?requireTLS=true`              |
-| `MAIL_FROM`        | Sender. Your mail service must allow it, or messages end up as spam         |
-| `LOG_LEVEL`        | `info` logs every request, with the visitor's address; `warn` only problems |
+| Name               | Meaning                                                                          |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`     | The database. Add `?sslmode=verify-full` when it is on another computer          |
+| `APP_ORIGIN`       | The address people open                                                          |
+| `API_HOST`         | `127.0.0.1`, so that only the proxy reaches Finora                               |
+| `API_PORT`         | The port the proxy passes requests to                                            |
+| `TRUST_PROXY_HOPS` | Number of proxies in front, see above                                            |
+| `WEB_DIST`         | `apps/web/dist`                                                                  |
+| `SECRET_KEY`       | Encrypts the keys of authenticator apps. Make one with `openssl rand -base64 32` |
+| `SMTP_URL`         | The mail server. Use `smtps://`, or `smtp://…?requireTLS=true`                   |
+| `MAIL_FROM`        | Sender. Your mail service must allow it, or messages end up as spam              |
+| `LOG_LEVEL`        | `info` logs every request, with the visitor's address; `warn` only problems      |
 
 ## Backups
 
@@ -105,7 +106,8 @@ node scripts/backup.mjs /var/backups/finora 30
 This saves the whole database, spreadsheets included, to one file, checks that it can be read, and keeps the newest 30. Run it every day with cron or a systemd timer, and have the server tell you when it fails: it then ends with an error code.
 
 - **The files are not encrypted** and hold everyone's finances. Copy them to another place, encrypted, or they are lost together with the server.
-- Keep `.env` somewhere safe as well. It is not in the backup.
+- Keep `.env` somewhere safe as well, but not next to the backups. It is not in the backup, and without its `SECRET_KEY` nobody with two-step sign-in can sign in after a restore.
+- A deleted account is still in older backups until they are replaced. After restoring one, delete those people again: the log has the line `An account was deleted` with their `userId`.
 - `pg_dump` must not be older than the database server. Set `PG_BIN` to choose a version.
 
 ### Restore
@@ -132,6 +134,14 @@ Updates to the database only go forward. To go back to an older version after on
 - An email the mail server does not take is tried three more times within about six minutes. After that the log has an error, and the person can ask for another one.
 - The general limit of requests per visitor is counted in each process. Sign-in limits are kept in the database.
 
+## When someone cannot sign in
+
+Someone who lost both their phone and their recovery codes needs your help. Anyone could claim that, so first make sure by another way that it is really them. Then turn two-step sign-in off for that person in the database:
+
+```sql
+DELETE FROM two_step WHERE user_id = (SELECT id FROM users WHERE email = 'person@example.com');
+```
+
 ## Before you open it to others
 
 - [ ] `https` works and the plain `http` address leads to it
@@ -139,4 +149,4 @@ Updates to the database only go forward. To go back to an older version after on
 - [ ] A confirmation email arrives, and not as spam
 - [ ] A backup runs every day, is copied elsewhere, and was restored once
 - [ ] Something tells you when `/api/v1/health/ready` fails
-- [ ] You have a privacy notice, and a way to delete someone's data on request: Finora has no button for that yet
+- [ ] You have a privacy notice. People can delete their own account in Settings

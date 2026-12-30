@@ -21,6 +21,11 @@ const configSchema = z
       .default('info'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     WEB_DIST: optional,
+    /** Encrypts the keys of authenticator apps. Whoever loses it has to turn two-step sign-in off. */
+    SECRET_KEY: z
+      .string()
+      .refine((value) => value === '' || value.length >= 32, 'Use at least 32 random characters')
+      .default(''),
     SMTP_URL: optional,
     MAIL_FROM: z.string().default('Finora <no-reply@localhost>'),
     OUTBOX_DIR: z
@@ -35,6 +40,9 @@ const configSchema = z
         path: ['APP_ORIGIN'],
         message: 'Must be https in production',
       });
+    }
+    if (!config.SECRET_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['SECRET_KEY'], message: 'Required in production' });
     }
     if (!config.SMTP_URL) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'Required in production' });

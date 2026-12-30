@@ -40,19 +40,20 @@ Tests create databases named `finora_test_*` and drop them afterwards. They neve
 
 ## Environment variables
 
-| Name                   | Meaning                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| `NODE_ENV`             | `development`, `test` or `production`                                          |
-| `DATABASE_URL`         | Database the app uses                                                          |
-| `TEST_DATABASE_URL`    | Connection the tests use to create databases. The role needs `CREATEDB`        |
-| `APP_ORIGIN`           | Address people open. Must be `https` in production                             |
-| `API_HOST`, `API_PORT` | Where the API listens. The Vite proxy expects `127.0.0.1:4000`                 |
-| `LOG_LEVEL`            | `fatal` to `trace`, or `silent`                                                |
-| `TRUST_PROXY_HOPS`     | Reverse proxies in front of the API. A wrong value lets visitors fake their IP |
-| `WEB_DIST`             | Folder of the built web app, when the API should serve it                      |
-| `SMTP_URL`             | Mail server. Required in production                                            |
-| `MAIL_FROM`            | Sender of the emails                                                           |
-| `OUTBOX_DIR`           | Where development emails are saved. Defaults to `.local/outbox`                |
+| Name                   | Meaning                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `NODE_ENV`             | `development`, `test` or `production`                                                  |
+| `DATABASE_URL`         | Database the app uses                                                                  |
+| `TEST_DATABASE_URL`    | Connection the tests use to create databases. The role needs `CREATEDB`                |
+| `APP_ORIGIN`           | Address people open. Must be `https` in production                                     |
+| `API_HOST`, `API_PORT` | Where the API listens. The Vite proxy expects `127.0.0.1:4000`                         |
+| `LOG_LEVEL`            | `fatal` to `trace`, or `silent`                                                        |
+| `TRUST_PROXY_HOPS`     | Reverse proxies in front of the API. A wrong value lets visitors fake their IP         |
+| `WEB_DIST`             | Folder of the built web app, when the API should serve it                              |
+| `SECRET_KEY`           | Encrypts the keys of authenticator apps. Required in production, 32 characters or more |
+| `SMTP_URL`             | Mail server. Required in production                                                    |
+| `MAIL_FROM`            | Sender of the emails                                                                   |
+| `OUTBOX_DIR`           | Where development emails are saved. Defaults to `.local/outbox`                        |
 
 ## Documentation
 

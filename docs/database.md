@@ -8,6 +8,8 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 | `user_settings`           | Theme, formats, time zone, week start            | One row per user                                                                           |
 | `sessions`                | Signed-in devices                                | Token hash only; expired rows are purged hourly                                            |
 | `auth_tokens`             | Emailed links                                    | Token hash only; `used_at` makes them single-use                                           |
+| `two_step`                | Two-step sign-in of a person                     | On once `confirmed_at` is set; `secret` is encrypted with `SECRET_KEY`                     |
+| `recovery_codes`          | Codes for signing in without the phone           | Keyed hash only; `used_at` makes them single-use                                           |
 | `auth_throttles`          | Attempt counters                                 | Hashed keys; purged hourly                                                                 |
 | `workspaces`              | A set of financial records                       | One active personal workspace per user; soft deletion                                      |
 | `workspace_memberships`   | Who may use a workspace, and as what             | Unique per person and workspace; at most one owner                                         |

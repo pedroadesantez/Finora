@@ -148,6 +148,7 @@ try {
       TRUST_PROXY_HOPS: 1,
       WEB_DIST: 'apps/web/dist',
       LOG_LEVEL: 'info',
+      SECRET_KEY: randomBytes(32).toString('base64'),
       SMTP_URL: `smtp://finora:${encodeURIComponent(mailPassword)}@127.0.0.1:${SMTP}`,
       MAIL_FROM: 'Finora <no-reply@example.com>',
       ...change,
@@ -181,13 +182,13 @@ try {
     return stop;
   };
 
-  configure(first, { APP_ORIGIN: 'http://localhost', SMTP_URL: '' });
+  configure(first, { APP_ORIGIN: 'http://localhost', SMTP_URL: '', SECRET_KEY: '' });
   const refused = node('apps/api/dist/server.js');
   need(
     refused.status !== 0 && /Must be https/.test(refused.stderr),
     'Unsafe settings were accepted',
   );
-  done('refuses to start without https and a mail server');
+  done('refuses to start without https, a mail server and a secret key');
 
   configure(first);
   for (const round of ['creates the tables', 'can be run again']) {
