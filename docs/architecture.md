@@ -60,7 +60,7 @@ Member management has a permission but no routes yet. The personal workspace can
 - Each due date can be handled once. Deleting the expense of a bill makes that date due again.
 - Monthly bills keep their original day: one due on the 31st falls on the last day of shorter months.
 - **Monthly cost** is an average: a yearly bill counts for one twelfth. It is not what is due this month.
-- **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. Email reminders come in phase 8.
+- **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. They appear only in the app; there are no email reminders.
 
 ## Investments, assets and loans
 
@@ -107,6 +107,15 @@ Member management has a permission but no routes yet. The personal workspace can
 - **Tax figures** split invoice tax by rate and list income, gains from sales, dividends and loan interest. They are not a tax return.
 - **PDF** is made by the browser's print dialog, which handles every language and currency sign. **Excel** files are made in the browser, with real numbers and dates.
 
+## Insights, forecast and rules
+
+- **Nothing leaves Finora.** All of this is fixed arithmetic in `packages/finance/src/insights.ts` on the workspace's own records. No AI service is involved.
+- **Category rules** look for text in a description, ignoring capitals and accents. The longest text that fits wins. The entry form fills in the category and says which rule did it; the person can pick another. Rules never replace a category that is already set.
+- **Earlier entries** are changed only after someone confirms the list. The request names each entry with the category that was shown, so a rule edited meanwhile changes nothing unseen. Every change is in the audit log. Entries of invoices, investments, assets and loans are left out.
+- **Usual** means the median of up to six full months, and needs at least three. An alert needs a category at more than 1.5 times its usual month, or an expense of the last 14 days at three times the median of its category, and at least 5% of a usual month's spending. The same amount, description, account and day twice is a possible duplicate.
+- **The low-balance alert** needs at least one account and a rate for every currency; otherwise the balance is not really known.
+- **The forecast is a projection.** It is never stored and is in no balance, total or report. It starts from today's balances and adds open bills, open invoices, pending entries, income that came exactly once in each of the last three full months, and everyday spending: the median of those months without bills and invoices. Overdue customer invoices are named but not counted. Loan payments, transfers to investments and other planned purchases count only when they are entered as a bill or a pending entry. Future amounts use today's exchange rate.
+
 ### Changing records safely
 
 - Creating a transaction or transfer, paying a bill or adding to a goal needs an `Idempotency-Key` header. A repeat with the same key returns the first result for a week.
@@ -132,6 +141,6 @@ Member management has a permission but no routes yet. The personal workspace can
 5. **Business: built**
 6. **Spreadsheets: built**
 7. **Reports: built**
-8. AI and automation
+8. **Insights and automation: built**, without any outside AI service
 9. Security and optimization
 10. Deployment

@@ -63,6 +63,38 @@ function describe({ type, data }: Notification, locale: string) {
         Icon: Clock,
         icon: 'text-accent',
       };
+    case 'spending_high':
+      return {
+        text: `You are spending more than usual on ${data.name}`,
+        detail: `${amount} so far this month`,
+        to: '/insights',
+        Icon: CircleAlert,
+        icon: 'text-accent',
+      };
+    case 'large_expense':
+      return {
+        text: `${data.name} was larger than usual`,
+        detail: `${amount} on ${date}`,
+        to: '/insights',
+        Icon: CircleAlert,
+        icon: 'text-accent',
+      };
+    case 'possible_duplicate':
+      return {
+        text: `${data.name} may be recorded twice`,
+        detail: `${amount} on ${date}`,
+        to: '/insights',
+        Icon: CircleAlert,
+        icon: 'text-accent',
+      };
+    case 'balance_low':
+      return {
+        text: `Your accounts may fall below zero on ${date}`,
+        detail: 'A forecast from your bills and usual spending',
+        to: '/insights',
+        Icon: CircleAlert,
+        icon: 'text-danger',
+      };
     case 'goal_reached':
       return {
         text: `You reached your goal: ${data.name}`,

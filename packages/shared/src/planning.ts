@@ -212,6 +212,10 @@ export const NOTIFICATION_TYPES = [
   'goal_reached',
   'invoice_overdue',
   'purchase_due',
+  'spending_high',
+  'large_expense',
+  'possible_duplicate',
+  'balance_low',
 ] as const;
 export const notificationSchema = z.object({
   id: z.uuid(),

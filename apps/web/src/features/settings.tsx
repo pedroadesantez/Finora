@@ -42,6 +42,7 @@ const tabs = [
   ['workspace', 'Workspace'],
   ['business', 'Invoicing'],
   ['categories', 'Categories'],
+  ['category-rules', 'Category rules'],
   ['exchange-rates', 'Exchange rates'],
   ['security', 'Security'],
 ] as const;

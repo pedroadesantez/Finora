@@ -1,4 +1,4 @@
-import { todayIn } from '@finora/finance';
+import { matchRule, todayIn } from '@finora/finance';
 import {
   createTransactionSchema,
   createTransferSchema,
@@ -8,7 +8,7 @@ import {
   type Transfer,
 } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { z } from 'zod';
@@ -31,6 +31,7 @@ import { amountExample, parseAmount, toInput } from '../lib/money';
 import {
   accountsQuery,
   categoriesQuery,
+  categoryRulesQuery,
   transferQuery,
   useRefreshRecords,
   useWorkspace,
@@ -153,6 +154,9 @@ function LoadedForm({
   const { locale } = settings;
   const accounts = useQuery(accountsQuery(workspace.id)).data ?? [];
   const categories = useQuery(categoriesQuery(workspace.id)).data ?? [];
+  const rules = useQuery(categoryRulesQuery(workspace.id)).data;
+  /** Someone picked the category, so rules leave it alone. */
+  const [picked, setPicked] = useState(false);
   const refresh = useRefreshRecords();
   const toast = useToast();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -182,11 +186,28 @@ function LoadedForm({
     },
   });
   const { errors, isSubmitting } = form.formState;
-  const [kind, accountId, toAccountId] = useWatch({
+  const [kind, accountId, toAccountId, description] = useWatch({
     control: form.control,
-    name: ['kind', 'accountId', 'toAccountId'],
+    name: ['kind', 'accountId', 'toAccountId', 'description'],
   });
   const isTransfer = kind === 'transfer';
+  const rule =
+    record || picked || isTransfer || isOwnerKind(kind)
+      ? null
+      : matchRule(
+          (rules ?? []).filter((r) => !r.categoryArchived),
+          description,
+          kind === 'income' ? 'income' : 'expense',
+        );
+  const ruleCategory = rule?.categoryId ?? '';
+  const { setValue } = form;
+  useEffect(() => {
+    if (!record && !picked) setValue('categoryId', ruleCategory);
+  }, [record, picked, kind, ruleCategory, setValue]);
+  const changeKind = () => {
+    setPicked(false);
+    setValue('categoryId', '');
+  };
   const currency = currencyOf(accountId);
   const toCurrency = currencyOf(toAccountId);
   const path = `${base}/${isTransfer ? 'transfers' : 'transactions'}`;
@@ -252,7 +273,7 @@ function LoadedForm({
                 ? refundHint
                 : undefined
           }
-          {...form.register('kind', { onChange: () => form.setValue('categoryId', '') })}
+          {...form.register('kind', { onChange: changeKind })}
         />
       )}
       {kinds.length > 1 && !isBusiness && (
@@ -271,7 +292,7 @@ function LoadedForm({
                   type="radio"
                   value={value}
                   className="sr-only"
-                  {...form.register('kind', { onChange: () => form.setValue('categoryId', '') })}
+                  {...form.register('kind', { onChange: changeKind })}
                 />
                 {kindLabels[value]}
               </label>
@@ -327,7 +348,8 @@ function LoadedForm({
           placeholder="No category"
           options={categoryOptions}
           error={errors.categoryId?.message}
-          {...form.register('categoryId')}
+          hint={rule ? `Chosen by your rule for “${rule.match}”.` : undefined}
+          {...form.register('categoryId', { onChange: () => setPicked(true) })}
         />
       )}
       <TextField label="Date" type="date" error={errors.date?.message} {...form.register('date')} />

@@ -11,6 +11,7 @@ interface Entry {
     | 'workspace'
     | 'account'
     | 'category'
+    | 'category_rule'
     | 'transaction'
     | 'transfer'
     | 'exchange_rate'

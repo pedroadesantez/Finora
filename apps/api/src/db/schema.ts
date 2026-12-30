@@ -256,6 +256,31 @@ export const categories = pgTable(
   ],
 );
 
+/** Chooses a category from words in a description. Its kind is that of its category. */
+export const categoryRules = pgTable(
+  'category_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    match: text('match').notNull(),
+    /** Without capitals and accents, for comparing. */
+    matchKey: text('match_key').notNull(),
+    kind: categoryKindEnum('kind').notNull(),
+    categoryId: uuid('category_id').notNull(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'category_rules_category_fk',
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [categories.id, categories.workspaceId],
+    }).onDelete('cascade'),
+    uniqueIndex('category_rules_match_key').on(t.workspaceId, t.kind, t.matchKey),
+  ],
+);
+
 export const investmentTypeEnum = pgEnum('investment_type', [
   'stock',
   'fund',
@@ -668,6 +693,10 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'goal_reached',
   'invoice_overdue',
   'purchase_due',
+  'spending_high',
+  'large_expense',
+  'possible_duplicate',
+  'balance_low',
 ]);
 
 /** A row sets the amount from its month on, until a later row. Past months keep their budgets. */

@@ -264,19 +264,29 @@ const worthColumns: (readonly ['owned' | 'owed' | 'net', string])[] = [
   ['owed', 'You owe'],
   ['net', 'Net worth'],
 ];
-/** An amount at the end of each month or year. One line, so it needs no legend. */
+/** An amount at the end of each day, month or year. One line, so it needs no legend. */
 export function BalanceChart({
   history,
   currency,
   locale,
   columns = worthColumns,
   table = true,
+  projected = false,
+  period = 'Month',
+  caption = 'Net worth by month',
+  nameOf = (value, short) => formatMonth(value, locale, short ? 'short' : undefined),
 }: {
   history: LinePoint[];
   currency: string;
   locale: string;
   columns?: typeof worthColumns;
   table?: boolean;
+  /** Drawn with dashes, because it has not happened. */
+  projected?: boolean;
+  /** What one point stands for. */
+  period?: string;
+  caption?: string;
+  nameOf?: (value: string, short: boolean) => string;
 }) {
   const { box, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
@@ -289,7 +299,8 @@ export function BalanceChart({
   const money = (amount: string) => formatMoney(amount, currency, locale);
   const shown = active === null ? null : history[active];
   // Names that do not fit are left out, counted back from the last.
-  const every = Math.max(1, Math.ceil(34 / (band || 34)));
+  const room = period === 'Day' ? 64 : 34;
+  const every = Math.max(1, Math.ceil(room / (band || room)));
 
   return (
     <div>
@@ -335,6 +346,7 @@ export function BalanceChart({
               points={values.map((value, i) => `${x(i)},${y(value)}`).join(' ')}
               className="fill-none stroke-chart-in"
               strokeWidth={2}
+              strokeDasharray={projected ? '6 5' : undefined}
               strokeLinejoin="round"
               strokeLinecap="round"
             />
@@ -361,8 +373,13 @@ export function BalanceChart({
                   />
                 )}
                 {(values.length - 1 - i) % every === 0 && (
-                  <text x={x(i)} y={232} textAnchor="middle" className="fill-current text-[13px]">
-                    {formatMonth(history[i]!.month, locale, 'short')}
+                  <text
+                    x={x(i)}
+                    y={232}
+                    textAnchor={x(i) + room / 2 > width ? 'end' : 'middle'}
+                    className="fill-current text-[13px]"
+                  >
+                    {nameOf(history[i]!.month, true)}
                   </text>
                 )}
               </g>
@@ -380,7 +397,7 @@ export function BalanceChart({
                   : Math.min(width - 208, x(active!) + 12),
             }}
           >
-            <p className="mb-1 font-semibold">{formatMonth(shown.month, locale)}</p>
+            <p className="mb-1 font-semibold">{nameOf(shown.month, false)}</p>
             {columns.map(([key, label]) => (
               <p key={key} className="flex justify-between gap-2 tabular-nums">
                 <span className="text-muted">{label}</span>
@@ -395,16 +412,11 @@ export function BalanceChart({
           <summary className="w-fit cursor-pointer font-medium text-accent">
             Show as a table
           </summary>
-          <div
-            className="mt-2 overflow-x-auto"
-            tabIndex={0}
-            role="group"
-            aria-label="Net worth by month"
-          >
+          <div className="mt-2 overflow-x-auto" tabIndex={0} role="group" aria-label={caption}>
             <table className="w-full text-right text-sm tabular-nums">
               <thead className="text-muted">
                 <tr>
-                  {['Month', ...columns.map(([, label]) => label)].map((name) => (
+                  {[period, ...columns.map(([, label]) => label)].map((name) => (
                     <th
                       key={name}
                       scope="col"
@@ -419,7 +431,7 @@ export function BalanceChart({
                 {history.map((m) => (
                   <tr key={m.month} className="border-t border-line">
                     <th scope="row" className="py-1.5 text-left font-normal whitespace-nowrap">
-                      {formatMonth(m.month, locale)}
+                      {nameOf(m.month, false)}
                     </th>
                     {columns.map(([key]) => (
                       <td key={key} className="pl-3 whitespace-nowrap">

@@ -7,3 +7,4 @@ export * from './wealth';
 export * from './business';
 export * from './workbooks';
 export * from './reports';
+export * from './insights';

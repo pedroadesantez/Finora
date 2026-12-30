@@ -29,6 +29,11 @@ import {
   type Transaction,
   type Transfer,
   type Workbook,
+  type CategoryRule,
+  type Forecast,
+  type Insights,
+  type RuleMatch,
+  type RuleSuggestion,
 } from '@finora/shared';
 import { keepPreviousData, queryOptions, useQueryClient } from '@tanstack/react-query';
 import { api, apiPage } from './api';
@@ -123,6 +128,17 @@ export const reportQuery = (id: string, kind: ReportKind, from: string, to: stri
     queryKey: ['records', id, 'reports', kind, from, to],
     queryFn: () => api<Report>(`/workspaces/${id}/reports/${kind}?from=${from}&to=${to}`),
   });
+export const insightsQuery = (id: string) => one<Insights>(id, 'insights');
+export const forecastQuery = (id: string, days: number) =>
+  queryOptions({
+    queryKey: ['records', id, 'insights', 'forecast', days],
+    queryFn: () => api<Forecast>(`/workspaces/${id}/insights/forecast?days=${days}`),
+    placeholderData: keepPreviousData,
+  });
+export const categoryRulesQuery = (id: string) => one<CategoryRule[]>(id, 'category-rules');
+export const ruleSuggestionsQuery = (id: string) =>
+  one<RuleSuggestion[]>(id, 'category-rules', 'suggestions');
+export const ruleMatchesQuery = (id: string) => one<RuleMatch[]>(id, 'category-rules', 'matches');
 export const netWorthQuery = (id: string) => one<NetWorth>(id, 'net-worth');
 export const notificationsQuery = (id: string) =>
   queryOptions({ ...one<NotificationList>(id, 'notifications'), refetchInterval: 5 * 60_000 });

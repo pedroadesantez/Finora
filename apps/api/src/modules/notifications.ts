@@ -1,4 +1,4 @@
-import { addDays, openDates, sum, toMoney } from '@finora/finance';
+import { addDays, compare, openDates, sum, toMoney } from '@finora/finance';
 import { markReadSchema, NOTIFICATION_TYPES, notificationListSchema } from '@finora/shared';
 import { and, asc, count, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -9,10 +9,13 @@ import { currentWorkspace, requireAuth, requireWorkspace } from '../plugins/auth
 import { loadBills } from './bills';
 import { budgetOverview } from './budgets';
 import { listGoals } from './goals';
+import { listAccounts } from './accounts';
+import { findUnusual, forecast } from './insights';
 import { loadOpenInvoices } from './invoices';
 import { todayFor } from './ledger';
 
 const NEAR = 0.8;
+const LOW_BALANCE_DAYS = 30;
 const PURCHASE_REMINDER_DAYS = 3;
 interface Event {
   type: (typeof NOTIFICATION_TYPES)[number];
@@ -74,6 +77,27 @@ async function currentEvents(db: Queryable, workspaceId: string, today: string) 
         amount: toMoney(open, invoice.currency),
         currency: invoice.currency,
       },
+    });
+  }
+  const { currency, unusual } = await findUnusual(db, workspaceId, today);
+  for (const { type, name, date, amount, transactionId, categoryId } of unusual) {
+    events.push({
+      type,
+      eventKey: `${type}:${transactionId ?? `${categoryId}:${month}`}`,
+      data: { name, date, amount, currency },
+    });
+  }
+  const accounts = await listAccounts(db, workspaceId);
+  const { start, points, missingRates } = await forecast(db, workspaceId, today, LOW_BALANCE_DAYS);
+  const low = points.find((p) => compare(p.balance, '0') < 0);
+  // Without an account, or with money that cannot be converted, the balance is not really known.
+  const known = accounts.length > 0 && missingRates.length === 0;
+  // Someone who already owes more than they hold does not need to hear it every month.
+  if (low && known && compare(start, '0') >= 0) {
+    events.push({
+      type: 'balance_low',
+      eventKey: `balance_low:${month}`,
+      data: { name: '', date: low.date, amount: low.balance, currency },
     });
   }
   return events;

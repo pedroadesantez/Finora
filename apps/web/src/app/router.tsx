@@ -28,6 +28,8 @@ import { EditInvoicePage, NewInvoicePage } from '../features/invoice-form';
 import { InvoicesPage } from '../features/invoices';
 import { ReportPage } from '../features/reports';
 import { WorkbooksPage } from '../features/workbooks';
+import { CategoryRulesPage } from '../features/category-rules';
+import { InsightsPage } from '../features/insights';
 import { HomePage } from '../features/home';
 import { TransactionsPage } from '../features/transactions';
 import {
@@ -128,6 +130,7 @@ export const router = createBrowserRouter([
           },
           { path: 'reports', element: <Navigate to="income" replace /> },
           { path: 'reports/:kind', element: <ReportPage /> },
+          { path: 'insights', element: <InsightsPage /> },
           { path: 'workbooks', element: <WorkbooksPage /> },
           { path: 'workbooks/:id', lazy: () => import('../features/workbook') },
           { path: 'calendar', element: <CalendarPage /> },
@@ -145,6 +148,7 @@ export const router = createBrowserRouter([
                 children: [{ path: 'business', element: <InvoicingPage /> }],
               },
               { path: 'categories', element: <CategoriesPage /> },
+              { path: 'category-rules', element: <CategoryRulesPage /> },
               { path: 'exchange-rates', element: <ExchangeRatesPage /> },
               { path: 'security', element: <SecurityPage /> },
             ],

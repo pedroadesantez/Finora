@@ -15,6 +15,7 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 | `account_types`           | Reference list with a class: asset or liability  | Filled by migrations; must match `ACCOUNT_TYPES`                                           |
 | `accounts`                | Bank accounts, cash, cards                       | No stored balance; soft deletion; `version`                                                |
 | `categories`              | Groups for income and expenses                   | Unique name per kind, ignoring case                                                        |
+| `category_rules`          | Text that chooses a category                     | One per text and kind; removed with its category                                           |
 | `transactions`            | Every entry, signed by its effect on the account | Foreign keys include workspace and currency; checks tie the sign to the kind               |
 | `transfers`               | Links two transactions                           | At most one entry out and one in                                                           |
 | `exchange_rates`          | Rates entered by hand                            | One per pair and day                                                                       |
@@ -43,7 +44,3 @@ Defined in `apps/api/src/db/schema.ts`; migrations are the SQL files in `apps/ap
 Every financial table has a required `workspace_id` and is only read through a checked membership. The foreign keys of `transactions` include the workspace, so the database itself refuses an entry that points at another workspace's account, category or transfer.
 
 `transactions` has `investment_id`, `asset_id`, `loan_id` and `invoice_id`. An entry of kind `capital` has exactly one of the first three, and no entry has more than one owner.
-
-Planned tables by phase:
-
-- **8:** documents, automation rules

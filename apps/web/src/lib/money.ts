@@ -89,3 +89,9 @@ export const formatMonth = (month: string, locale: string, style: 'long' | 'shor
         locale,
         style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' },
       );
+
+/** A day without its year, for charts. */
+export const formatDay = (date: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
