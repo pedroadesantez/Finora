@@ -135,6 +135,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       const { email, password, displayName, baseCurrency, timezone } = request.body;
       await consume(db, emailLimit(email));
       const passwordHash = await hashPassword(password);
+      const done = { data: { message: 'Check your email to finish signing up.' } };
+      // The same answer as for everyone, so that nobody can find out which addresses are allowed.
+      if (config.SIGN_UP_EMAILS.length > 0 && !config.SIGN_UP_EMAILS.includes(email)) {
+        request.log.warn('Sign-up refused: the address is not in SIGN_UP_EMAILS');
+        return reply.code(202).send(done);
+      }
       const created = await db.transaction(async (tx) => {
         const [user] = await tx
           .insert(users)
@@ -176,7 +182,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
           await sendVerification(existing);
         }
       }
-      return reply.code(202).send({ data: { message: 'Check your email to finish signing up.' } });
+      return reply.code(202).send(done);
     },
   );
 

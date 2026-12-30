@@ -21,6 +21,26 @@ export function createMailer(config: Config): Mailer {
       },
     };
   }
+  if (config.BREVO_API_KEY) {
+    const key = config.BREVO_API_KEY;
+    const [, name, address] = /^(.*?)\s*<([^<>]+)>$/.exec(config.MAIL_FROM) ?? [];
+    const sender = address
+      ? { name: name || 'Finora', email: address }
+      : { email: config.MAIL_FROM };
+    return {
+      async send({ to, subject, text }) {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: { 'api-key': key, 'content-type': 'application/json' },
+          body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        // Its explanation can repeat the address, which does not belong in a log.
+        await response.body?.cancel();
+        if (!response.ok) throw new Error(`Brevo refused the email with status ${response.status}`);
+      },
+    };
+  }
   let sequence = 0;
   return {
     async send(message) {

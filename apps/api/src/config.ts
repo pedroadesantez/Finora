@@ -27,6 +27,19 @@ const configSchema = z
       .refine((value) => value === '' || value.length >= 32, 'Use at least 32 random characters')
       .default(''),
     SMTP_URL: optional,
+    /** Sends email through Brevo over https, for hosts that block the ports of SMTP. */
+    BREVO_API_KEY: optional,
+    /** Who may create an account, separated by commas. Empty means everyone. */
+    SIGN_UP_EMAILS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email())),
     MAIL_FROM: z.string().default('Finora <no-reply@localhost>'),
     OUTBOX_DIR: z
       .string()
@@ -44,8 +57,12 @@ const configSchema = z
     if (!config.SECRET_KEY) {
       ctx.addIssue({ code: 'custom', path: ['SECRET_KEY'], message: 'Required in production' });
     }
-    if (!config.SMTP_URL) {
-      ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'Required in production' });
+    if (!config.SMTP_URL && !config.BREVO_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_URL'],
+        message: 'Required in production, unless BREVO_API_KEY is set',
+      });
     }
   });
 

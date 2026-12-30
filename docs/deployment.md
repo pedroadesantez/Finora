@@ -94,8 +94,23 @@ The systemd, Caddy and nginx examples have not been run as part of this project.
 | `WEB_DIST`         | `apps/web/dist`                                                                  |
 | `SECRET_KEY`       | Encrypts the keys of authenticator apps. Make one with `openssl rand -base64 32` |
 | `SMTP_URL`         | The mail server. Use `smtps://`, or `smtp://…?requireTLS=true`                   |
+| `BREVO_API_KEY`    | Sends email through Brevo over https instead of `SMTP_URL`                       |
+| `SIGN_UP_EMAILS`   | Who may create an account, separated by commas. Empty means everyone             |
 | `MAIL_FROM`        | Sender. Your mail service must allow it, or messages end up as spam              |
 | `LOG_LEVEL`        | `info` logs every request, with the visitor's address; `warn` only problems      |
+
+## Free hosting for one person
+
+`render.yaml` runs Finora on Render's free plan, with the records in a free Neon database and email through Brevo.
+
+1. **Neon:** create a project in Frankfurt. Copy the connection string with **connection pooling off**, because updates of the tables need a direct connection.
+2. **Brevo:** confirm your own address as a sender, and create an API key (not an SMTP key).
+3. **Render:** choose **New → Blueprint** and this repository. It asks for four values: `DATABASE_URL`, `BREVO_API_KEY`, `MAIL_FROM` (`Finora <your address>`) and `SIGN_UP_EMAILS` (your address, so that nobody else can create an account).
+4. Copy `SECRET_KEY` from Render's settings to a safe place.
+
+Render stops a free service after 15 minutes without visitors, and the next visit takes about a minute. It also blocks the ports of SMTP, which is why email goes over https. Every push to `main` puts the new version online.
+
+A backup is one command on your own computer, with `DATABASE_URL` set to the Neon address. Neon keeps only a few hours of history on its free plan, so make backups regularly.
 
 ## Backups
 
