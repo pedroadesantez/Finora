@@ -5,6 +5,7 @@ import {
   day,
   drawer,
   expect,
+  go,
   inspect,
   row,
   save,
@@ -143,7 +144,7 @@ test('insights and the forecast lead to the entries behind them', async ({ page,
   await expect(page.getByRole('button', { name: 'Add account' })).toBeVisible();
   await seed(page, months(), day(), day(10));
   await page.goto('/');
-  await page.getByRole('link', { name: 'Insights' }).click();
+  await go(page, 'Insights');
   await expect(page.getByText('You have spent €724.00 so far this month.')).toBeVisible();
   await expect(page.getByText('More than usual on Groceries')).toBeVisible();
   await expect(page.getByText('Party food was larger than usual')).toBeVisible();
@@ -166,8 +167,8 @@ test('insights and the forecast lead to the entries behind them', async ({ page,
 });
 
 for (const [name, width, height, scheme] of [
-  ['desktop-light', 1280, 860, 'light'],
-  ['desktop-dark', 1280, 860, 'dark'],
+  ['large-light', 430, 932, 'light'],
+  ['large-dark', 430, 932, 'dark'],
   ['phone-light', 390, 844, 'light'],
   ['phone-dark', 390, 844, 'dark'],
 ] as const) {

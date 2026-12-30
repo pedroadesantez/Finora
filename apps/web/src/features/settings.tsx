@@ -14,17 +14,30 @@ import {
   type Workspace,
 } from '@finora/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Building2,
+  ChevronRight,
+  Coins,
+  FileText,
+  Palette,
+  ShieldCheck,
+  Tags,
+  User as User2,
+  WandSparkles,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useForm, useWatch, type FieldValues, type UseFormReturn } from 'react-hook-form';
-import { NavLink, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { z } from 'zod';
 import { useToast } from '../components/toast';
 import {
   Button,
   ConfirmDialog,
+  GroupTitle,
   Loading,
   Notice,
   PasswordField,
+  RowIcon,
   Section,
   SelectField,
   TextField,
@@ -33,50 +46,102 @@ import { api } from '../lib/api';
 import { showServerErrors } from '../lib/forms';
 import { useWorkspace } from '../lib/records';
 import { useAccount, useUpdateAccount } from '../lib/session';
-import { countryOptions, currencyOptions, cx, describeDevice, timeZoneOptions } from '../lib/util';
+import { countryOptions, currencyOptions, describeDevice, timeZoneOptions } from '../lib/util';
 import { AddBusiness } from './business';
 import { DeleteAccount } from './delete-account';
 import { TwoStepSettings } from './two-step';
 
-const tabs = [
-  ['profile', 'Profile'],
-  ['preferences', 'Preferences'],
-  ['workspace', 'Workspace'],
-  ['business', 'Invoicing'],
-  ['categories', 'Categories'],
-  ['category-rules', 'Category rules'],
-  ['exchange-rates', 'Exchange rates'],
-  ['security', 'Security'],
-] as const;
+const pages = [
+  {
+    title: 'You',
+    items: [
+      { path: 'profile', label: 'Profile', detail: 'Your name and email', Icon: User2 },
+      {
+        path: 'preferences',
+        label: 'Preferences',
+        detail: 'Theme, formats and time zone',
+        Icon: Palette,
+      },
+      {
+        path: 'security',
+        label: 'Security',
+        detail: 'Password, two-step sign-in, devices',
+        Icon: ShieldCheck,
+      },
+    ],
+  },
+  {
+    title: 'Your records',
+    items: [
+      {
+        path: 'workspace',
+        label: 'Workspace',
+        detail: 'Main currency and businesses',
+        Icon: Building2,
+      },
+      { path: 'business', label: 'Invoicing', detail: 'What your invoices show', Icon: FileText },
+      { path: 'categories', label: 'Categories', detail: 'Group spending and income', Icon: Tags },
+      {
+        path: 'category-rules',
+        label: 'Category rules',
+        detail: 'Fill in categories for you',
+        Icon: WandSparkles,
+      },
+      {
+        path: 'exchange-rates',
+        label: 'Exchange rates',
+        detail: 'For other currencies',
+        Icon: Coins,
+      },
+    ],
+  },
+];
 
-export function SettingsLayout() {
+/** The list of settings. Each opens a page of its own. */
+export function SettingsIndex() {
   const { isBusiness } = useWorkspace();
   return (
+    <nav aria-label="Settings" className="space-y-7">
+      <title>Settings · Finora</title>
+      {pages.map(({ title, items }) => (
+        <section key={title}>
+          <GroupTitle title={title} />
+          <ul className="panel rows">
+            {items
+              .filter(({ path }) => path !== 'business' || isBusiness)
+              .map(({ path, label, detail, Icon }) => (
+                <li key={path}>
+                  <Link
+                    to={`/settings/${path}`}
+                    aria-label={label}
+                    className="flex min-h-17 items-center gap-3 py-3 active:opacity-60"
+                  >
+                    <RowIcon Icon={Icon} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{label}</span>
+                      <span className="block truncate text-[0.8125rem] text-muted">{detail}</span>
+                    </span>
+                    <ChevronRight size={18} aria-hidden className="text-muted" />
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </nav>
+  );
+}
+
+export function SettingsLayout() {
+  const { pathname } = useLocation();
+  const current = pages
+    .flatMap((group) => group.items)
+    .find((p) => pathname.endsWith(`/${p.path}`));
+  return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-      <nav
-        aria-label="Settings"
-        className="mt-5 mb-8 grid grid-cols-3 border-b border-line sm:flex sm:gap-1"
-      >
-        {tabs
-          .filter(([path]) => path !== 'business' || isBusiness)
-          .map(([path, label]) => (
-            <NavLink
-              key={path}
-              to={path}
-              className={({ isActive }) =>
-                cx(
-                  '-outline-offset-2 border-b-2 px-1 py-2.5 text-center text-[15px] font-medium sm:px-3 sm:text-base',
-                  isActive
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-muted hover:text-ink',
-                )
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-      </nav>
+      <div className="mb-5 flex min-h-11 items-center px-1">
+        <h1>{current?.label ?? 'Settings'}</h1>
+      </div>
       <Outlet />
     </>
   );
@@ -106,7 +171,7 @@ export function SettingsForm<T extends FieldValues, O>({
     <form onSubmit={submit} noValidate className="space-y-5">
       {errors.root && <Notice kind="error">{errors.root.message}</Notice>}
       {children}
-      <Button type="submit" busy={isSubmitting} disabled={!isDirty}>
+      <Button type="submit" busy={isSubmitting} disabled={!isDirty} className="min-h-13 w-full">
         Save changes
       </Button>
     </form>
@@ -121,7 +186,7 @@ export function ProfilePage() {
     defaultValues: { displayName: user.displayName },
   });
   return (
-    <Section title="Your profile" description="How Finora addresses you.">
+    <Section description="How Finora addresses you.">
       <title>Profile · Finora</title>
       <SettingsForm
         form={form}
@@ -160,7 +225,7 @@ export function PreferencesPage() {
   const locale = useWatch({ control: form.control, name: 'locale' });
   const example = `${new Intl.NumberFormat(locale).format(12345.67)} and ${new Intl.DateTimeFormat(locale).format(new Date(2026, 11, 31))}`;
   return (
-    <Section title="Preferences" description="These apply to you, in every workspace.">
+    <Section description="These apply to you, in every workspace.">
       <title>Preferences · Finora</title>
       <SettingsForm
         form={form}
@@ -346,7 +411,7 @@ function SessionList() {
     return (
       <Notice kind="error">
         {query.error.message}{' '}
-        <button type="button" className="font-semibold underline" onClick={() => query.refetch()}>
+        <button type="button" className="text-link" onClick={() => query.refetch()}>
           Try again
         </button>
       </Notice>
@@ -358,7 +423,7 @@ function SessionList() {
     timeZone: settings.timezone,
   });
   return (
-    <ul className="divide-y divide-line">
+    <ul className="rows">
       {query.data.map((session) => (
         <li
           key={session.id}

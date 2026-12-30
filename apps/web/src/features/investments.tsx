@@ -21,6 +21,7 @@ import {
   EmptyState,
   LoadError,
   Loading,
+  Meter,
   Notice,
   PageHeader,
   SelectField,
@@ -130,8 +131,8 @@ function InvestmentForm({ investment, close }: { investment?: Investment; close:
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           {investment ? 'Save changes' : 'Add investment'}
         </Button>
         {investment && (
@@ -308,7 +309,7 @@ function EntryFields({
         error={errors.note?.message}
         {...form.register('note')}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Record
       </Button>
     </form>
@@ -364,7 +365,7 @@ function PriceForm({ investment, close }: { investment: Investment; close: () =>
           error={errors.date?.message}
           {...form.register('date')}
         />
-        <Button type="submit" busy={busy}>
+        <Button type="submit" busy={busy} className="min-h-13 w-full">
           Save price
         </Button>
       </form>
@@ -425,17 +426,15 @@ function Row({ investment }: { investment: Investment }) {
   const { name, symbol, currency, quantity, price, priceDate } = investment;
   const held = compare(quantity, '0') > 0;
   return (
-    <li className="py-5">
+    <li className="panel py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p className="min-w-0 text-lg font-semibold break-words">
+        <p className="min-w-0 text-[1.0625rem] font-semibold tracking-[-0.01em] break-words">
           {name}
           {symbol && <span className="font-normal text-muted"> {symbol}</span>}
         </p>
-        <p className="text-lg font-semibold tabular-nums">
-          {formatMoney(investment.value, currency, locale)}
-        </p>
+        <p className="figure-md">{formatMoney(investment.value, currency, locale)}</p>
       </div>
-      <div className="mt-1 flex flex-wrap justify-between gap-x-4 text-muted">
+      <div className="mt-1 space-y-0.5 text-sm text-muted">
         <p>
           {typeName(investment.type)}
           {held && price
@@ -451,7 +450,7 @@ function Row({ investment }: { investment: Investment }) {
         )}
       </div>
       {canWrite && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex items-center gap-2.5 [&>button:not(.icon-button)]:grow">
           <Drawer
             title="Record"
             trigger={
@@ -481,11 +480,7 @@ function Row({ investment }: { investment: Investment }) {
           <Drawer
             title="Investment"
             trigger={
-              <button
-                type="button"
-                aria-label={`Edit ${name}`}
-                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
-              >
+              <button type="button" aria-label={`Edit ${name}`} className="icon-button">
                 <Pencil size={18} aria-hidden />
               </button>
             }
@@ -498,6 +493,43 @@ function Row({ investment }: { investment: Investment }) {
   );
 }
 
+/** How the value is spread. Only when one currency makes the parts comparable. */
+function Allocation({
+  items,
+  total,
+  currency,
+}: {
+  items: Investment[];
+  total: string;
+  currency: string;
+}) {
+  const held = items
+    .filter((item) => compare(item.value, '0') > 0)
+    .sort((a, b) => compare(b.value, a.value));
+  if (held.length < 2 || held.some((item) => item.currency !== currency)) return null;
+  return (
+    <section aria-label="Allocation" className="panel mb-3 py-5">
+      <h2 className="mb-4">Allocation</h2>
+      <ul className="space-y-3.5">
+        {held.map((item) => {
+          const share = ratio(item.value, total);
+          return (
+            <li key={item.id}>
+              <div className="mb-1.5 flex justify-between gap-3 text-sm">
+                <span className="truncate">
+                  {typeName(item.type)}: {item.name}
+                </span>
+                <span className="font-medium tabular-nums">{Math.round(share * 100)}%</span>
+              </div>
+              <Meter value={share} label={`Share of ${item.name}`} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function InvestmentsPage() {
   const { workspace, settings, canWrite } = useWorkspace();
   const query = useQuery(investmentsQuery(workspace.id));
@@ -506,8 +538,9 @@ export function InvestmentsPage() {
     <Drawer
       title="Add investment"
       trigger={
-        <Button>
-          <Plus size={20} aria-hidden /> Add investment
+        // The full label does not fit next to the title on a small phone.
+        <Button aria-label="Add investment">
+          <Plus size={20} aria-hidden /> Add
         </Button>
       }
     >
@@ -515,7 +548,7 @@ export function InvestmentsPage() {
     </Drawer>
   );
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Investments" action={data && data.items.length > 0 && add} />
       {query.isPending ? (
         <Loading label="Loading investments" />
@@ -550,7 +583,8 @@ export function InvestmentsPage() {
               },
             ]}
           />
-          <ul className="divide-y divide-line border-y border-line">
+          <Allocation items={data!.items} total={data!.total.value} currency={data!.currency} />
+          <ul className="space-y-3">
             {data!.items.map((item) => (
               <Row key={item.id} investment={item} />
             ))}

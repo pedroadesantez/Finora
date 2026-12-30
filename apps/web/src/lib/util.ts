@@ -1,4 +1,5 @@
 import { COUNTRIES, CURRENCIES } from '@finora/shared';
+import { currencyNames } from './currency-names';
 
 export const cx = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(' ');
@@ -17,8 +18,12 @@ export function safePath(value: string | null | undefined) {
 
 const names = (type: 'currency' | 'region', codes: string[]) => {
   const display = new Intl.DisplayNames(['en'], { type });
+  const nameOf = (code: string) => {
+    const name = display.of(code) ?? code;
+    return name === code ? (currencyNames[code] ?? code) : name;
+  };
   return codes
-    .map((code) => ({ code, name: display.of(code) ?? code }))
+    .map((code) => ({ code, name: nameOf(code) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 };
 export const currencyOptions = names('currency', CURRENCIES).map(({ code, name }) => ({

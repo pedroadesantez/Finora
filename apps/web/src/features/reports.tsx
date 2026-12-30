@@ -1,11 +1,21 @@
 import { todayIn } from '@finora/finance';
 import { MAX_REPORT_YEARS, REPORT_KINDS, type Report, type ReportKind } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
+import { FileDown, FileSpreadsheet, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
 import { BalanceChart, CashFlowChart } from '../components/charts';
 import { useToast } from '../components/toast';
-import { Button, LoadError, Loading, PageHeader, TextField } from '../components/ui';
+import {
+  BigMoney,
+  GroupTitle,
+  LoadError,
+  Loading,
+  PageHeader,
+  tabClass,
+  tabsClass,
+  TextField,
+} from '../components/ui';
 import { download, fileName, XLSX } from '../lib/files';
 import { formatDate, formatMoney, formatMonth, formatNumber } from '../lib/money';
 import { printPage } from '../lib/native';
@@ -43,7 +53,7 @@ function Dates({ from, to, today }: { from: string; to: string; today: string })
     if (!problem) setSearch(next, { replace: true });
   };
   return (
-    <div className="grid grid-cols-2 gap-4 sm:max-w-md">
+    <div className="grid grid-cols-2 gap-4">
       <TextField
         type="date"
         label="From"
@@ -62,6 +72,9 @@ function Dates({ from, to, today }: { from: string; to: string; today: string })
   );
 }
 
+/** A currency shown by its code, not by a sign such as $. */
+const CODE = /[A-Z]{3}\s|\s[A-Z]{3}$/;
+
 function Section({
   section,
   currency,
@@ -75,7 +88,8 @@ function Section({
     if (text === null) return '';
     switch (section.columns[i]!.type) {
       case 'money':
-        return formatMoney(text, currency, locale);
+        // A code such as KES in every cell would push the last column off the screen.
+        return formatMoney(text, currency, locale).replace(CODE, '');
       case 'date':
         return formatDate(text, locale);
       case 'point':
@@ -88,18 +102,23 @@ function Section({
   };
   // Amounts line up at the right, names and dates at the left.
   const side = (i: number) =>
-    section.columns[i]!.type === 'money' ? 'pl-4 text-right whitespace-nowrap' : 'text-left';
+    section.columns[i]!.type === 'money' ? 'pl-3 text-right whitespace-nowrap' : 'text-left';
   return (
-    <section className="mt-10">
-      <h2 className="text-xl font-semibold break-after-avoid">{section.title}</h2>
+    <section className="mt-8">
+      <div className="flex items-baseline justify-between gap-3 px-1 break-after-avoid">
+        <h2>{section.title}</h2>
+        {section.columns.some((column) => column.type === 'money') && (
+          <p className="text-[0.8125rem] text-muted">In {currency}</p>
+        )}
+      </div>
       <div
-        className="mt-3 overflow-x-auto print:overflow-visible"
+        className="panel mt-2.5 overflow-x-auto py-1 print:overflow-visible print:px-0"
         tabIndex={0}
         role="group"
         aria-label={section.title}
       >
-        <table className="w-full tabular-nums">
-          <thead className="text-sm text-muted">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-[0.8125rem] text-muted">
             <tr>
               {section.columns.map((column, i) => (
                 <th key={i} scope="col" className={cx('py-2 align-bottom font-medium', side(i))}>
@@ -122,7 +141,7 @@ function Section({
                     <th
                       key={i}
                       scope="row"
-                      className={cx('min-w-32 py-2.5 text-left', !row.total && 'font-normal')}
+                      className={cx('min-w-24 py-2.5 text-left', !row.total && 'font-normal')}
                     >
                       {show(cell, i) || 'Total'}
                     </th>
@@ -169,55 +188,69 @@ function Body({ report, title }: { report: Report; title: string }) {
   return (
     <>
       <p className="mb-1 hidden font-semibold print:block">{workspace.name}</p>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div>
-          <p className="text-muted">{headline.label}</p>
-          <p className="text-4xl font-semibold tracking-tight tabular-nums">
-            {formatMoney(headline.amount, currency, locale)}
-          </p>
-          <p className="mt-1 text-muted">
-            {day(report.from)} to {day(report.to)}
-            {report.compared &&
-              `, compared with ${day(report.compared.from)} to ${day(report.compared.to)}`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3 print:hidden">
-          <Button variant="secondary" onClick={printPage}>
-            Print or save as PDF
-          </Button>
-          <Button variant="secondary" busy={busy} onClick={() => void save('xlsx')}>
-            Excel
-          </Button>
-          <Button variant="secondary" busy={busy} onClick={() => void save('csv')}>
-            CSV
-          </Button>
-        </div>
+      <div className="mb-6 px-1">
+        <p className="text-sm text-muted">{headline.label}</p>
+        <p>
+          <BigMoney amount={headline.amount} currency={currency} locale={locale} />
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          {day(report.from)} to {day(report.to)}
+          {report.compared &&
+            `, compared with ${day(report.compared.from)} to ${day(report.compared.to)}`}
+        </p>
       </div>
       <MissingRates currencies={report.missingRates} />
-      {chart?.type === 'flow' && (
-        <CashFlowChart
-          trend={chart.points.map((p) => ({
-            ...p,
-            income: p.income ?? '0',
-            expenses: p.expenses ?? '0',
-          }))}
-          currency={currency}
-          locale={locale}
-          table={false}
-        />
-      )}
-      {chart?.type === 'line' && (
-        <BalanceChart
-          history={chart.points}
-          currency={currency}
-          locale={locale}
-          columns={report.kind === 'cash-flow' ? [['net', 'In accounts']] : undefined}
-          table={false}
-        />
+      {chart && (
+        <div className="panel py-5">
+          {chart?.type === 'flow' && (
+            <CashFlowChart
+              trend={chart.points.map((p) => ({
+                ...p,
+                income: p.income ?? '0',
+                expenses: p.expenses ?? '0',
+              }))}
+              currency={currency}
+              locale={locale}
+              table={false}
+            />
+          )}
+          {chart?.type === 'line' && (
+            <BalanceChart
+              history={chart.points}
+              currency={currency}
+              locale={locale}
+              columns={report.kind === 'cash-flow' ? [['net', 'In accounts']] : undefined}
+              table={false}
+            />
+          )}
+        </div>
       )}
       {report.sections.map((section) => (
         <Section key={section.title} section={section} currency={currency} locale={locale} />
       ))}
+      <section className="mt-8 print:hidden">
+        <GroupTitle title="Take it with you" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {(
+            [
+              ['Print or PDF', Printer, printPage],
+              ['Excel', FileSpreadsheet, () => void save('xlsx')],
+              ['CSV', FileDown, () => void save('csv')],
+            ] as const
+          ).map(([label, Icon, run]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={busy}
+              onClick={run}
+              className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-panel bg-surface text-sm font-medium transition active:scale-97 disabled:opacity-50"
+            >
+              <Icon size={20} strokeWidth={1.75} aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
       {report.kind === 'tax' && (
         <p className="mt-8 text-sm text-muted">
           These figures come from what you recorded. They are not a tax return, and Finora does not
@@ -249,34 +282,22 @@ export function ReportPage() {
   if (!known) return <Navigate to="/reports/income" replace />;
   const title = titles[known];
   return (
-    <div className="max-w-5xl">
-      <div className="print:hidden">
-        <p className="text-3xl font-semibold tracking-tight" aria-hidden>
-          Reports
-        </p>
-        <nav
-          aria-label="Reports"
-          className="mt-5 mb-6 grid grid-cols-2 border-b border-line sm:flex sm:gap-1"
-        >
+    <div>
+      <PageHeader title={title} />
+      <div className="mb-6 space-y-3 print:hidden">
+        <nav aria-label="Reports" className={tabsClass}>
           {REPORT_KINDS.map((k) => (
             <NavLink
               key={k}
               // The period stays while looking at another report.
               to={{ pathname: `/reports/${k}`, search }}
-              className={({ isActive }) =>
-                cx(
-                  '-outline-offset-2 border-b-2 px-3 py-2.5 text-center font-medium',
-                  isActive
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-muted hover:text-ink',
-                )
-              }
+              className={({ isActive }) => tabClass(isActive)}
             >
               {titles[k]}
             </NavLink>
           ))}
         </nav>
-        <div className="mb-8 flex flex-wrap items-end gap-4">
+        <div className="space-y-4">
           <select
             aria-label="Period"
             value={custom ? 'custom' : period}
@@ -286,7 +307,7 @@ export function ReportPage() {
                 value === 'custom' ? { from, to: to > today ? today : to } : { period: value };
               setSearch(chosen, { replace: true });
             }}
-            className="min-h-11 rounded-lg border border-control bg-surface px-3"
+            className="min-h-12 w-full rounded-control border border-transparent bg-surface pr-10 pl-4 font-medium"
           >
             {Object.entries({ ...PERIODS, custom: 'Choose dates' }).map(([value, label]) => (
               <option key={value} value={value}>
@@ -297,7 +318,6 @@ export function ReportPage() {
           {custom && <Dates from={from} to={to} today={today} />}
         </div>
       </div>
-      <PageHeader title={title} />
       {query.isError ? (
         <LoadError error={query.error} retry={query.refetch} />
       ) : query.isPending ? (

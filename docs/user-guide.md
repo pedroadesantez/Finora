@@ -1,5 +1,7 @@
 # Using Finora
 
+Finora is made for a phone. The bar at the bottom holds **Home**, **Transactions**, **+** to add a transaction, and **Accounts** (for a business, **Invoices**). Everything else is under **More**. The bell at the top shows what needs attention.
+
 ## Start
 
 1. **Sign up** with your email and open the link you receive.
@@ -11,7 +13,7 @@
 
 | What happened                             | How to record it                                                                         |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| You spent or earned money                 | **Add transaction**, as Expense or Income                                                |
+| You spent or earned money                 | **+**, as Expense or Income                                                              |
 | You got money back for something          | **Refund**. It lowers your spending and is not income                                    |
 | You moved money between your own accounts | **Transfer**. It is neither spending nor income. Paying off a credit card is one as well |
 | It has not reached the bank yet           | Tick **Pending**. It stays out of balances until you clear the tick                      |
@@ -23,7 +25,7 @@
 - **Budgets** repeat every month until you change them. You hear from 80%.
 - **Goals** follow what you set aside. They do not move money between accounts.
 - **Bills** never record a payment by themselves. Press **Pay** and check the amount. If the payment is already among your transactions, say so, and it is not counted twice.
-- **Calendar** shows what is due.
+- **Calendar** shows what is due. Tap a day to see only that day.
 
 ## What you own and owe
 
@@ -34,7 +36,7 @@
 
 ## A business
 
-Add one in **Settings → Workspace**. Each business has its own accounts and records, and you switch between them in the menu.
+Add one in **Settings → Workspace**. Each business has its own accounts and records, and you switch between them under **More**.
 
 - Fill in **Settings → Invoicing** first. It is printed on your invoices.
 - An invoice is a draft until you issue it. Then it gets its number and can no longer be edited, only voided.
@@ -45,7 +47,7 @@ Add one in **Settings → Workspace**. Each business has its own accounts and re
 
 - **Reports** cover income and expenses, cash flow, net worth and tax figures. Take them along as Excel, CSV or, by printing, PDF. The tax figures help you prepare a tax return; they are not one.
 - **Insights** points out unusual spending and possible duplicates. The forecast is an estimate and not part of your balances.
-- **Spreadsheets** have formulas and can read your records. They cannot change them. Earlier versions are kept.
+- **Spreadsheets** have formulas and can read your records. They cannot change them. Formatting is in the bar at the bottom, which slides sideways. Downloads and earlier versions are behind the three dots.
 
 ## Several currencies
 

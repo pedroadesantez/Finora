@@ -10,7 +10,7 @@ import {
 import type { ClipboardData as SheetClipboard, Model } from '@ironcalc/wasm-xlsx';
 import { quoteName } from '@ironcalc/wasm-xlsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, DatabaseZap, EllipsisVertical, Plus } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -64,7 +64,7 @@ import {
 } from '../lib/sheet';
 import { cx } from '../lib/util';
 import { CELL, SheetGrid, type Editing, type Extent } from './sheet-grid';
-import { ActionMenu, MenuButton, Toolbar, type MenuItem } from './sheet-toolbar';
+import { ActionMenu, Toolbar, type MenuItem } from './sheet-toolbar';
 
 const FIRST: Range = { row: 1, column: 1, toRow: 1, toColumn: 1 };
 const labels: Record<RecordTableKey, string> = {
@@ -217,7 +217,7 @@ function SaveVersion({
         error={error}
         onChange={(event) => setName(event.target.value)}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Save version
       </Button>
     </form>
@@ -274,7 +274,7 @@ function Versions({
         ) : query.data.length === 0 ? (
           <p className="text-muted">No earlier versions yet.</p>
         ) : (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="rows">
             {query.data.map((version) => {
               const time = when.format(new Date(version.savedAt));
               return (
@@ -347,15 +347,15 @@ function SheetTab({
           if (event.key === 'Enter') finish();
           if (event.key === 'Escape') setDraft(null);
         }}
-        className="h-10 w-40 rounded-lg border border-accent bg-surface px-2"
+        className="h-9 w-40 shrink-0 rounded-full border border-accent bg-surface px-4"
       />
     );
   }
   return (
     <div
       className={cx(
-        'flex shrink-0 items-center rounded-lg border',
-        active ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-sunken',
+        'flex shrink-0 items-center rounded-full transition-colors',
+        active ? 'bg-accent-soft' : 'bg-transparent',
       )}
     >
       <button
@@ -364,7 +364,14 @@ function SheetTab({
         // Keeps the focus in a formula, so a sheet can be opened to pick cells from it.
         onMouseDown={(event) => event.preventDefault()}
         onClick={open}
-        className={cx('h-10 px-3 whitespace-nowrap', active ? 'font-semibold' : 'text-muted')}
+        className={cx(
+          'h-9 pl-4 text-sm whitespace-nowrap',
+          active && items
+            ? 'pr-1 font-semibold'
+            : active
+              ? 'pr-4 font-semibold'
+              : 'pr-4 text-muted',
+        )}
       >
         {name}
       </button>
@@ -375,7 +382,7 @@ function SheetTab({
             <button
               type="button"
               aria-label={`Options for ${name}`}
-              className="grid h-10 w-8 place-items-center rounded-lg"
+              className="grid h-9 w-9 place-items-center rounded-full"
             >
               <ChevronDown size={16} aria-hidden />
             </button>
@@ -413,7 +420,8 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
     busy?: boolean;
     cut?: string[];
   }>({});
-  const [versionsOpen, setVersionsOpen] = useState(0);
+  /** What the options menu opened. */
+  const [panel, setPanel] = useState<'versions' | 'delete' | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLTextAreaElement>(null);
   const inCell = useRef<HTMLTextAreaElement>(null);
@@ -1071,128 +1079,131 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
     : selection;
 
   return (
-    <div className="flex h-[calc(100dvh-8rem)] min-h-[34rem] flex-col gap-3 lg:h-[calc(100dvh-5rem)]">
+    <div className="flex h-dvh flex-col bg-canvas pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <title>{`${name} · Finora`}</title>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link
-          to="/workbooks"
-          aria-label="All spreadsheets"
-          className="grid size-10 place-items-center rounded-lg text-muted hover:text-ink"
-        >
-          <ArrowLeft size={20} aria-hidden />
+      <div className="sheet-head flex h-14 shrink-0 items-center gap-1 px-2">
+        <Link to="/workbooks" aria-label="All spreadsheets" className="icon-button text-ink">
+          <ArrowLeft size={22} aria-hidden />
         </Link>
-        <h1 className="min-w-0 flex-1 basis-40 text-xl font-semibold">
-          {canWrite ? (
-            <input
-              aria-label="Workbook name"
-              value={name}
-              maxLength={80}
-              onChange={(event) => setName(event.target.value)}
-              onBlur={() => {
-                const next = name.trim() || file.name;
-                setName(next);
-                if (next !== lastName.current) {
-                  lastName.current = next;
-                  save.later({ name: next });
-                }
-              }}
-              onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-              className="h-10 w-full rounded-lg border border-transparent bg-transparent px-2 hover:border-line focus:border-control"
-            />
-          ) : (
-            name
-          )}
-        </h1>
-        <p
-          role="status"
-          className={cx(
-            'text-sm',
-            save.state === 'failed' || save.state === 'conflict'
-              ? 'font-semibold text-danger'
-              : 'text-muted',
-          )}
-        >
-          {canWrite ? saveText[save.state] : 'View only'}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {canWrite && (
-            <ActionMenu
-              trigger={<MenuButton disabled={recordState.busy}>Add records</MenuButton>}
-              items={addRecords}
-            />
-          )}
-          <Drawer key={versionsOpen} title="Versions" trigger={<MenuButton>Versions</MenuButton>}>
-            {() => (
-              <Versions
-                path={path}
-                canWrite={canWrite}
-                save={saveVersion}
-                restore={async (id) => {
-                  await restore(id);
-                  setVersionsOpen((n) => n + 1);
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base">
+            {canWrite ? (
+              <input
+                aria-label="Workbook name"
+                value={name}
+                maxLength={80}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={() => {
+                  const next = name.trim() || file.name;
+                  setName(next);
+                  if (next !== lastName.current) {
+                    lastName.current = next;
+                    save.later({ name: next });
+                  }
                 }}
+                onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                className="block w-full truncate rounded-md bg-transparent px-1 focus:bg-surface"
               />
+            ) : (
+              <span className="block truncate px-1">{name}</span>
             )}
-          </Drawer>
+          </h1>
+          <p
+            role="status"
+            className={cx(
+              'truncate px-1 text-xs',
+              save.state === 'failed' || save.state === 'conflict'
+                ? 'font-semibold text-danger'
+                : 'text-muted',
+            )}
+          >
+            {canWrite ? saveText[save.state] : 'View only'}
+          </p>
+        </div>
+        {canWrite && (
           <ActionMenu
-            trigger={<MenuButton>Download</MenuButton>}
-            items={[
-              { label: 'Excel workbook (.xlsx)', run: exportExcel },
-              { label: 'This sheet as CSV', run: exportCsv },
-            ]}
+            trigger={
+              <button
+                type="button"
+                aria-label="Add records"
+                disabled={recordState.busy}
+                className="icon-button text-ink"
+              >
+                <DatabaseZap size={20} strokeWidth={1.75} aria-hidden />
+              </button>
+            }
+            items={addRecords}
           />
-          {canWrite && (
-            <ConfirmDialog
-              trigger={<MenuButton>Delete</MenuButton>}
-              title={`Delete ${name}?`}
-              description="The workbook and its versions disappear. Your Finora records stay as they are."
-              action="Delete"
-              onConfirm={() => void remove()}
+        )}
+        <ActionMenu
+          trigger={
+            <button type="button" aria-label="Workbook options" className="icon-button text-ink">
+              <EllipsisVertical size={20} aria-hidden />
+            </button>
+          }
+          items={[
+            { label: 'Download as Excel (.xlsx)', run: exportExcel },
+            { label: 'Download this sheet as CSV', run: exportCsv },
+            { label: 'Versions', first: true, run: () => setPanel('versions') },
+            ...(canWrite
+              ? [{ label: 'Delete workbook', first: true, run: () => setPanel('delete') }]
+              : []),
+          ]}
+        />
+        <Drawer
+          title="Versions"
+          open={panel === 'versions'}
+          onOpenChange={(open) => setPanel(open ? 'versions' : null)}
+        >
+          {(close) => (
+            <Versions
+              path={path}
+              canWrite={canWrite}
+              save={saveVersion}
+              restore={async (id) => {
+                await restore(id);
+                close();
+              }}
             />
           )}
-        </div>
+        </Drawer>
+        <ConfirmDialog
+          open={panel === 'delete'}
+          onOpenChange={(open) => setPanel(open ? 'delete' : null)}
+          title={`Delete ${name}?`}
+          description="The workbook and its versions disappear. Your Finora records stay as they are."
+          action="Delete"
+          onConfirm={() => void remove()}
+        />
       </div>
       {save.state === 'conflict' && (
-        <Notice kind="error">
-          Someone else changed this workbook, or it was deleted. Your last changes are only on this
-          screen.{' '}
-          <button type="button" className="font-semibold underline" onClick={exportExcel}>
-            Download your copy
-          </button>
-          , then{' '}
-          <button type="button" className="font-semibold underline" onClick={reload}>
-            open the latest one
-          </button>
-          .
-        </Notice>
+        <div className="shrink-0 px-3 pb-3">
+          <Notice kind="error">
+            Someone else changed this workbook, or it was deleted. Your last changes are only on
+            this screen.{' '}
+            <button type="button" className="text-link" onClick={exportExcel}>
+              Download your copy
+            </button>
+            , then{' '}
+            <button type="button" className="text-link" onClick={reload}>
+              open the latest one
+            </button>
+            .
+          </Notice>
+        </div>
       )}
       {save.state === 'failed' && (
-        <Notice kind="error">
-          {save.problem}{' '}
-          <button
-            type="button"
-            className="font-semibold underline"
-            onClick={() => void save.flush()}
-          >
-            Save again
-          </button>
-        </Notice>
+        <div className="shrink-0 px-3 pb-3">
+          <Notice kind="error">
+            {save.problem}{' '}
+            <button type="button" className="text-link" onClick={() => void save.flush()}>
+              Save again
+            </button>
+          </Notice>
+        </div>
       )}
-      <Toolbar
-        model={model}
-        sheet={sheet}
-        row={selection.row}
-        column={selection.column}
-        currency={workspace.baseCurrency}
-        readOnly={!canWrite}
-        locked={locked}
-        style={style}
-        undo={() => travel('undo')}
-        redo={() => travel('redo')}
-        cellMenu={cellMenu}
-      />
-      <div className="relative flex items-stretch rounded-lg border border-control bg-sheet">
-        <span className="grid min-w-16 place-items-center border-r border-sheet-line px-2 text-sm text-sheet-ink tabular-nums">
+      <div className="relative flex shrink-0 items-stretch border-y border-line bg-surface">
+        <span className="grid min-w-14 place-items-center border-r border-line px-2 text-[0.8125rem] font-semibold text-muted tabular-nums">
           {rangeName(shown)}
         </span>
         <textarea
@@ -1200,7 +1211,9 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
           rows={1}
           aria-label="Cell content"
           readOnly={!editing && !editable}
-          className={cx(fieldClass, 'min-h-10 rounded-r-lg py-2')}
+          className={
+            'block min-h-11 w-full resize-none bg-surface px-3 py-2.5 text-ink outline-none focus:bg-canvas'
+          }
           {...field('bar')}
           onFocus={(event) => {
             if (editing || !editable) return;
@@ -1213,7 +1226,7 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
         {hint && (
           <div
             role="status"
-            className="absolute top-full left-16 z-20 mt-1 max-w-[calc(100%-4rem)] rounded-lg border border-line bg-surface p-3 shadow-lg"
+            className="absolute inset-x-3 top-full z-20 mt-2 rounded-2xl border border-line bg-surface p-3 text-sm shadow-float"
           >
             <p>
               <span className="font-semibold">{hint.matches[0]}</span>({FUNCTIONS[hint.matches[0]!]}
@@ -1277,11 +1290,11 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
           }
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="shrink-0 border-t border-line bg-surface">
         <div
           role="group"
           aria-label="Sheets"
-          className="flex min-w-0 flex-1 basis-60 items-center gap-1 overflow-x-auto"
+          className="flex h-12 items-center gap-1.5 overflow-x-auto px-3 no-scrollbar"
         >
           {names.map((tab, index) => (
             <SheetTab
@@ -1314,14 +1327,14 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
               onClick={() => {
                 if (change((m) => m.newSheet())) openSheet(sheetNames(model).length - 1);
               }}
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
+              className="icon-button size-9"
             >
               <Plus size={18} aria-hidden />
             </button>
           )}
         </div>
         {present.length > 0 && (
-          <p className="text-sm text-muted">
+          <p className="px-4 pb-1.5 text-xs text-muted">
             {recordState.busy
               ? 'Loading records…'
               : recordState.problem
@@ -1329,17 +1342,26 @@ function Editor({ file, reload }: { file: WorkbookFile; reload: () => void }) {
                 : recordState.time && `Records from ${time(recordState.time)}`}
             {recordState.cut?.length ? `, newest 20,000 of ${recordState.cut.join(' and ')}` : ''}{' '}
             {!recordState.busy && (
-              <button
-                type="button"
-                className="font-semibold text-accent underline underline-offset-4"
-                onClick={() => void loadRecords(present)}
-              >
+              <button type="button" className="text-link" onClick={() => void loadRecords(present)}>
                 Refresh
               </button>
             )}
           </p>
         )}
       </div>
+      <Toolbar
+        model={model}
+        sheet={sheet}
+        row={selection.row}
+        column={selection.column}
+        currency={workspace.baseCurrency}
+        readOnly={!canWrite}
+        locked={locked}
+        style={style}
+        undo={() => travel('undo')}
+        redo={() => travel('redo')}
+        cellMenu={cellMenu}
+      />
     </div>
   );
 }

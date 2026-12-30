@@ -96,7 +96,35 @@ export async function inspect(page: Page, name: string) {
 }
 
 export const drawer = (page: Page) => page.getByRole('dialog');
-export const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
+/** A line in a list or a table. */
+export const row = (page: Page, text: string) =>
+  page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: text });
+
+/** Opens a page the way people do: from the bar at the bottom, or from “More”. */
+export async function go(page: Page, name: string) {
+  const bar = page.getByRole('navigation', { name: 'Main' });
+  await expect(bar).toBeVisible();
+  if (name === 'Notifications')
+    return page
+      .getByRole('banner')
+      .getByRole('link', { name: /^Notifications/ })
+      .click();
+  const tab = bar.getByRole('link', { name, exact: true });
+  if (await tab.count()) return tab.click();
+  await bar.getByRole('button', { name: 'More' }).click();
+  await drawer(page).getByRole('link', { name, exact: true }).click();
+  await expect(drawer(page)).toHaveCount(0);
+}
+/** Opens the workspace with this name. Only there for people who have more than one. */
+export async function openWorkspace(page: Page, name: string) {
+  await page.getByRole('button', { name: 'More' }).click();
+  await drawer(page).getByLabel('Workspace').selectOption({ label: name });
+  await expect(drawer(page)).toHaveCount(0);
+}
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'More' }).click();
+  await drawer(page).getByRole('button', { name: 'Sign out' }).click();
+}
 export const accountRow = (page: Page, name: string) =>
   page.getByRole('listitem').filter({ hasText: name });
 /** The local calendar day in Lisbon, the time zone of the test user. */

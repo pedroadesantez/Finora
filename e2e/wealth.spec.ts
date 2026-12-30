@@ -7,6 +7,7 @@ import {
   drawer,
   expect,
   fillEntry,
+  go,
   inspect,
   PASSWORD,
   row,
@@ -15,8 +16,7 @@ import {
 } from './helpers';
 
 const item = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
-const nav = (page: Page, name: string) =>
-  page.getByRole('navigation').getByRole('link', { name }).click();
+const nav = (page: Page, name: string) => go(page, name);
 const submit = async (page: Page, name: string) => {
   await drawer(page).getByRole('button', { name, exact: true }).click();
   await expect(drawer(page)).toHaveCount(0);
@@ -147,7 +147,7 @@ test('a car bought with a loan, repaid with interest and sold', async ({ page, r
 });
 
 for (const [device, viewport] of [
-  ['desktop', { width: 1280, height: 1000 }],
+  ['large', { width: 430, height: 932 }],
   ['phone', { width: 360, height: 740 }],
 ] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -270,7 +270,7 @@ for (const [device, viewport] of [
         ['loans', 'Home mortgage', 'Record payment for Home mortgage'],
       ] as const) {
         await page.goto(`/${path}`);
-        await expect(page.getByText(text)).toBeVisible();
+        await expect(page.getByText(text, { exact: true })).toBeVisible();
         await look(path);
         await page.getByRole('button', { name: button }).click();
         await expect(

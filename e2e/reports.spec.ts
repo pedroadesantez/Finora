@@ -7,6 +7,7 @@ import {
   drawer,
   expect,
   fillEntry,
+  go,
   inspect,
   row,
   save,
@@ -41,7 +42,7 @@ test('someone reads reports and takes them along', async ({ page, request }) => 
   });
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Reports' }).click();
+  await go(page, 'Reports');
   await expect(page.getByRole('heading', { name: 'Income and expenses' })).toBeVisible();
   await page.getByLabel('Period').selectOption({ label: 'This month' });
   await expect(page.getByText('compared with')).toBeVisible();
@@ -92,8 +93,8 @@ test('someone reads reports and takes them along', async ({ page, request }) => 
 });
 
 for (const [name, width, height, scheme] of [
-  ['desktop-light', 1280, 860, 'light'],
-  ['desktop-dark', 1280, 860, 'dark'],
+  ['large-light', 430, 932, 'light'],
+  ['large-dark', 430, 932, 'dark'],
   ['phone-light', 390, 844, 'light'],
   ['phone-dark', 390, 844, 'dark'],
 ] as const) {
@@ -159,7 +160,7 @@ for (const [name, width, height, scheme] of [
       await expect(page.getByRole('main').getByText(text!).first()).toBeVisible();
       await inspect(page, `report-${kind}-${name}`);
     }
-    if (name !== 'desktop-dark') return;
+    if (name !== 'large-dark') return;
     await page.goto(`/reports/income?from=${from}&to=${day()}`);
     await expect(row(page, 'Salary')).toBeVisible();
     await page.emulateMedia({ media: 'print', colorScheme: 'dark' });

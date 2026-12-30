@@ -18,7 +18,7 @@ import { buttonClass } from '../components/ui';
 import { cx } from '../lib/util';
 
 const itemClass =
-  'flex min-h-10 cursor-pointer items-center rounded-md px-3 outline-none select-none data-disabled:cursor-default data-disabled:text-muted data-highlighted:bg-accent-soft';
+  'flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 text-[0.9375rem] outline-none select-none data-disabled:cursor-default data-disabled:text-muted data-highlighted:bg-accent-soft';
 
 export interface MenuItem {
   label: string;
@@ -45,7 +45,7 @@ export function ActionMenu({
           align="start"
           sideOffset={4}
           collisionPadding={8}
-          className="z-30 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
+          className="z-30 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto animate-pop-in rounded-2xl border border-line bg-surface p-1.5 shadow-float"
         >
           {items.map(({ label, run, disabled, first }) => (
             <div key={label} role="presentation">
@@ -61,7 +61,11 @@ export function ActionMenu({
   );
 }
 export const MenuButton = ({ children, ...props }: React.ComponentProps<'button'>) => (
-  <button type="button" {...props} className={cx(buttonClass('secondary'), 'min-h-10 px-3')}>
+  <button
+    type="button"
+    {...props}
+    className={cx(buttonClass('secondary'), 'min-h-10 shrink-0 px-4 text-sm')}
+  >
     {children}
   </button>
 );
@@ -103,7 +107,7 @@ function ColorMenu({
           align="start"
           sideOffset={4}
           collisionPadding={8}
-          className="z-30 min-w-44 rounded-lg border border-line bg-surface p-1 shadow-lg"
+          className="z-30 min-w-44 animate-pop-in rounded-2xl border border-line bg-surface p-1.5 shadow-float"
         >
           <DropdownMenu.Item onSelect={() => choose('')} className={itemClass}>
             {none}
@@ -116,7 +120,7 @@ function ColorMenu({
             >
               <span
                 aria-hidden
-                className="size-5 rounded border border-control"
+                className="size-5 rounded-full border border-control"
                 style={{ backgroundColor: text ? ink : fill }}
               />
               {name}
@@ -142,8 +146,8 @@ function ToolButton({
       aria-pressed={pressed}
       {...props}
       className={cx(
-        'grid size-10 shrink-0 place-items-center rounded-lg disabled:opacity-40',
-        pressed ? 'bg-accent-soft text-ink' : 'text-muted hover:bg-sunken hover:text-ink',
+        'grid size-11 shrink-0 place-items-center rounded-full transition active:scale-92 disabled:opacity-40',
+        pressed ? 'bg-accent-soft text-ink' : 'text-muted',
       )}
     >
       <Icon size={18} aria-hidden />
@@ -211,7 +215,11 @@ export function Toolbar({
     />
   );
   return (
-    <div role="group" aria-label="Formatting" className="flex flex-wrap items-center gap-1">
+    <div
+      role="group"
+      aria-label="Formatting"
+      className="flex h-13 shrink-0 items-center gap-0.5 overflow-x-auto border-t border-line bg-surface px-2 no-scrollbar"
+    >
       <ToolButton
         label="Undo"
         Icon={Undo2}
@@ -224,7 +232,7 @@ export function Toolbar({
         disabled={readOnly || !model.canRedo()}
         onClick={redo}
       />
-      <span aria-hidden className="mx-1 h-6 w-px bg-line" />
+      <span aria-hidden className="mx-1.5 h-6 w-px shrink-0 bg-line" />
       <ToolButton
         label="Bold"
         Icon={Bold}
@@ -254,7 +262,7 @@ export function Toolbar({
         disabled={readOnly}
         choose={(color) => style('fill.color', color)}
       />
-      <span aria-hidden className="mx-1 h-6 w-px bg-line" />
+      <span aria-hidden className="mx-1.5 h-6 w-px shrink-0 bg-line" />
       {align('left', 'Align left', AlignLeft)}
       {align('center', 'Align center', AlignCenter)}
       {align('right', 'Align right', AlignRight)}
@@ -270,7 +278,7 @@ export function Toolbar({
         value={num_fmt}
         disabled={readOnly}
         onChange={(event) => style('num_fmt', event.target.value)}
-        className="h-10 rounded-lg border border-control bg-surface px-2 disabled:opacity-55"
+        className="mx-1 h-10 shrink-0 rounded-full bg-sunken pr-9 pl-4 text-sm font-medium disabled:opacity-55"
       >
         {!known && <option value={num_fmt}>Other format</option>}
         {formats.map(([code, label]) => (

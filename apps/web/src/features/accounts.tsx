@@ -7,7 +7,16 @@ import {
   type AccountTypeCode,
 } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus } from 'lucide-react';
+import {
+  Banknote,
+  CreditCard,
+  Landmark,
+  Pencil,
+  PiggyBank,
+  Plus,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -18,10 +27,12 @@ import {
   ConfirmDialog,
   Drawer,
   EmptyState,
+  GroupTitle,
   LoadError,
   Loading,
   Notice,
   PageHeader,
+  RowIcon,
   SelectField,
   TextField,
 } from '../components/ui';
@@ -182,7 +193,7 @@ function AccountForm({ account, close }: { account?: Account; close: () => void 
           />
         </>
       )}
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
+      <div className="form-actions">
         <Button type="submit" busy={isSubmitting || busy}>
           {account ? 'Save changes' : 'Add account'}
         </Button>
@@ -235,36 +246,43 @@ export function AddAccount() {
   );
 }
 
+const icons: Record<AccountTypeCode, LucideIcon> = {
+  checking: Landmark,
+  savings: PiggyBank,
+  cash: Banknote,
+  e_wallet: Wallet,
+  credit_card: CreditCard,
+};
+
 function AccountGroup({ title, items }: { title: string; items: Account[] }) {
   const { settings, canWrite } = useWorkspace();
   if (items.length === 0) return null;
   return (
-    <section className="mb-10">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <ul className="mt-3 divide-y divide-line border-y border-line">
+    <section className="mb-7">
+      <GroupTitle title={title} />
+      <ul className="panel rows">
         {items.map((account) => {
           const owed = account.class === 'liability' && !account.archived;
           const show = (amount: string) => formatMoney(amount, account.currency, settings.locale);
           return (
-            <li key={account.id} className="flex items-center gap-3 py-4">
+            <li key={account.id} className="flex items-start gap-3 py-4">
+              <RowIcon Icon={icons[account.type]} />
               <div className="min-w-0 flex-1">
                 <Link
                   to={`/transactions?accountId=${account.id}`}
-                  className="block truncate font-medium underline-offset-4 hover:underline"
+                  className="-my-2 block py-2 font-medium break-words"
                 >
                   {account.name}
                 </Link>
-                <p className="truncate text-sm text-muted">
+                <p className="text-[0.8125rem] break-words text-muted">
                   {accountType(account.type).name}
                   {account.institution && ` · ${account.institution}`}
                 </p>
-              </div>
-              <div className="text-right tabular-nums">
-                <p className="text-lg font-semibold whitespace-nowrap">
+                <p className="figure-md mt-1.5">
                   {show(owed ? flip(account.balance, account.type) : account.balance)}
                 </p>
                 {!isZero(account.pending) && (
-                  <p className="text-sm whitespace-nowrap text-muted">
+                  <p className="text-[0.8125rem] text-muted tabular-nums">
                     {formatMoney(account.pending, account.currency, settings.locale, true)} pending
                   </p>
                 )}
@@ -276,7 +294,7 @@ function AccountGroup({ title, items }: { title: string; items: Account[] }) {
                     <button
                       type="button"
                       aria-label={`Edit ${account.name}`}
-                      className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
+                      className="icon-button -mr-2"
                     >
                       <Pencil size={18} aria-hidden />
                     </button>
@@ -299,7 +317,7 @@ export function AccountsPage() {
   const accounts = query.data ?? [];
   const open = accounts.filter((account) => !account.archived);
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader title="Accounts" action={canWrite && accounts.length > 0 && <AddAccount />} />
       {query.isPending ? (
         <Loading label="Loading accounts" />

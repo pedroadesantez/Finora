@@ -1,7 +1,6 @@
 import { ENTRY_KINDS } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import {
   Button,
@@ -16,31 +15,15 @@ import {
 } from '../components/ui';
 import { accountsQuery, categoriesQuery, transactionsQuery, useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
-import { EntryForm, isOwnerKind, kindLabels } from './entry-form';
+import { isOwnerKind, kindLabels } from './entry-form';
 import { TransactionList } from './transaction-list';
 
 const FILTERS = ['search', 'accountId', 'categoryId', 'kind', 'status', 'from', 'to'];
 
-export function AddEntry({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }) {
-  return (
-    <Drawer
-      title="Add transaction"
-      trigger={
-        <Button variant={variant}>
-          <Plus size={20} aria-hidden /> Add transaction
-        </Button>
-      }
-    >
-      {(close) => <EntryForm close={close} />}
-    </Drawer>
-  );
-}
-
 export function TransactionsPage() {
-  const { workspace, isBusiness, canWrite } = useWorkspace();
+  const { workspace, isBusiness } = useWorkspace();
   // Filters live in the address, so a view can be bookmarked and Back works.
   const [params, setParams] = useSearchParams();
-  const [showFilters, setShowFilters] = useState(false);
   const known = new URLSearchParams(
     [...params].filter(
       ([key, value]) => value && [...FILTERS, 'page', 'sort', 'order'].includes(key),
@@ -73,73 +56,110 @@ export function TransactionsPage() {
   );
   const meta = query.data?.meta;
 
+  const active = FILTERS.filter((key) => key !== 'search' && params.get(key)).length;
+
   return (
     <>
-      <PageHeader title="Transactions" action={canWrite && <AddEntry />} />
-      <form
-        role="search"
-        className="mb-4 flex gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          set({ search: String(new FormData(event.currentTarget).get('search')).trim() });
-        }}
-      >
-        <input
-          // Starts again when the address changes, for example with Back.
-          key={params.get('search') ?? ''}
-          name="search"
-          type="search"
-          maxLength={100}
-          defaultValue={params.get('search') ?? ''}
-          aria-label="Search descriptions and notes"
-          placeholder="Search descriptions and notes"
-          className="min-h-11 w-full max-w-md rounded-lg border border-control bg-surface px-3 placeholder:text-muted"
-        />
-        <Button type="submit" variant="secondary" aria-label="Search">
-          <Search size={20} aria-hidden />
-        </Button>
-        <Button
-          variant="secondary"
-          className="lg:hidden"
-          aria-expanded={showFilters}
-          onClick={() => setShowFilters(!showFilters)}
+      <PageHeader title="Transactions" />
+      <div className="mb-5 flex gap-2.5">
+        <form
+          role="search"
+          className="relative flex-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            set({ search: String(new FormData(event.currentTarget).get('search')).trim() });
+          }}
         >
-          Filters
-        </Button>
-      </form>
-      <div
-        className={cx(
-          'mb-6 gap-3 sm:grid-cols-3 xl:grid-cols-[repeat(4,minmax(0,1fr))_10.5rem_10.5rem]',
-          showFilters ? 'grid' : 'hidden lg:grid',
-        )}
-      >
-        <SelectField
-          label="Account"
-          placeholder="All"
-          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-          {...field('accountId')}
-        />
-        <SelectField
-          label="Category"
-          placeholder="All"
-          options={[
-            { value: 'none', label: 'No category' },
-            ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          {...field('categoryId')}
-        />
-        <SelectField label="Type" placeholder="All" options={kindOptions} {...field('kind')} />
-        <SelectField
-          label="Status"
-          placeholder="All"
-          options={[
-            { value: 'posted', label: 'Posted' },
-            { value: 'pending', label: 'Pending' },
-          ]}
-          {...field('status')}
-        />
-        <TextField label="From" type="date" {...field('from')} />
-        <TextField label="To" type="date" {...field('to')} />
+          <input
+            // Starts again when the address changes, for example with Back.
+            key={params.get('search') ?? ''}
+            name="search"
+            type="search"
+            enterKeyHint="search"
+            maxLength={100}
+            defaultValue={params.get('search') ?? ''}
+            aria-label="Search descriptions and notes"
+            placeholder="Search"
+            className="min-h-12 w-full rounded-full border border-transparent bg-surface pr-4 pl-12 text-base placeholder:text-muted focus:border-accent focus:outline-none"
+          />
+          <button
+            type="submit"
+            aria-label="Search"
+            className="absolute inset-y-0 left-0 grid w-12 place-items-center text-muted"
+          >
+            <Search size={18} aria-hidden />
+          </button>
+        </form>
+        <Drawer
+          title="Filters"
+          trigger={
+            <button
+              type="button"
+              aria-label={active ? `Filters, ${active} in use` : 'Filters'}
+              className={cx(
+                'relative grid size-12 shrink-0 place-items-center rounded-full transition active:scale-92',
+                active ? 'bg-accent text-on-accent' : 'bg-surface',
+              )}
+            >
+              <SlidersHorizontal size={18} aria-hidden />
+            </button>
+          }
+        >
+          {(close) => (
+            <div className="space-y-5">
+              <SelectField
+                label="Account"
+                placeholder="All"
+                options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
+                {...field('accountId')}
+              />
+              <SelectField
+                label="Category"
+                placeholder="All"
+                options={[
+                  { value: 'none', label: 'No category' },
+                  ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                {...field('categoryId')}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <SelectField
+                  label="Type"
+                  placeholder="All"
+                  options={kindOptions}
+                  {...field('kind')}
+                />
+                <SelectField
+                  label="Status"
+                  placeholder="All"
+                  options={[
+                    { value: 'posted', label: 'Posted' },
+                    { value: 'pending', label: 'Pending' },
+                  ]}
+                  {...field('status')}
+                />
+                <TextField label="From" type="date" {...field('from')} />
+                <TextField label="To" type="date" {...field('to')} />
+              </div>
+              <SelectField
+                label="Order"
+                value={params.get('order') ?? 'desc'}
+                options={[
+                  { value: 'desc', label: 'Newest first' },
+                  { value: 'asc', label: 'Oldest first' },
+                ]}
+                onChange={(event) => set({ order: event.target.value === 'asc' ? 'asc' : '' })}
+              />
+              <div className="form-actions">
+                <Button onClick={close} className="min-h-13">
+                  {meta
+                    ? `Show ${meta.total === 1 ? '1 result' : `${meta.total} results`}`
+                    : 'Show'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Drawer>
       </div>
 
       {query.isError ? (
@@ -175,33 +195,16 @@ export function TransactionsPage() {
           aria-busy={query.isPlaceholderData}
           className={cx(query.isPlaceholderData && 'opacity-60')}
         >
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="sr-only">Entries</h2>
+          <div className="mb-4 flex min-h-6 items-center justify-between gap-3 px-1 text-sm">
             <p role="status" className="text-muted">
               {meta!.total === 1 ? '1 transaction' : `${meta!.total} transactions`}
-              {filtered && (
-                <>
-                  {' · '}
-                  <button
-                    type="button"
-                    className="font-semibold text-accent underline underline-offset-4"
-                    onClick={() => setParams({})}
-                  >
-                    Clear filters
-                  </button>
-                </>
-              )}
             </p>
-            <label className="flex items-center gap-2 text-muted">
-              Order
-              <select
-                value={params.get('order') ?? 'desc'}
-                onChange={(event) => set({ order: event.target.value === 'asc' ? 'asc' : '' })}
-                className="min-h-11 rounded-lg border border-control bg-surface px-2 text-ink"
-              >
-                <option value="desc">Newest first</option>
-                <option value="asc">Oldest first</option>
-              </select>
-            </label>
+            {filtered && (
+              <button type="button" className="text-link" onClick={() => setParams({})}>
+                Clear filters
+              </button>
+            )}
           </div>
           <TransactionList items={query.data.data} />
           <Pager meta={meta!} go={(page) => set({ page: String(page) })} />

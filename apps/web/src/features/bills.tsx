@@ -12,6 +12,7 @@ import {
   ConfirmDialog,
   Drawer,
   EmptyState,
+  GroupTitle,
   LoadError,
   Loading,
   Notice,
@@ -60,8 +61,8 @@ function PaymentHistory({ bill }: { bill: Bill }) {
   const query = useQuery(billPaymentsQuery(workspace.id, bill.id));
   const { act, busy } = useAct();
   return (
-    <section className="mt-10">
-      <h3 className="text-lg font-semibold">History</h3>
+    <section className="mt-8">
+      <h3>History</h3>
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -69,7 +70,7 @@ function PaymentHistory({ bill }: { bill: Bill }) {
       ) : query.data.length === 0 ? (
         <p className="mt-2 text-muted">No payments yet.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <ul className="mt-2 rows">
           {query.data.map((item) => (
             <li key={item.id} className="flex min-h-14 items-center justify-between gap-3">
               <span>
@@ -270,8 +271,8 @@ function BillFields({ bill, close }: { bill?: Bill; close: () => void }) {
           error={errors.notes?.message}
           {...form.register('notes')}
         />
-        <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-          <Button type="submit" busy={busy}>
+        <div className="form-actions">
+          <Button type="submit" busy={busy} className="min-h-13">
             {bill ? 'Save changes' : 'Add'}
           </Button>
           {bill && (
@@ -388,12 +389,12 @@ function PayFields({ bill, dueDate, close }: { bill: Bill; dueDate: string; clos
         error={errors.date?.message}
         {...form.register('date')}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Record payment
       </Button>
-      <div className="space-y-3 border-t border-line pt-5">
+      <div className="space-y-3 pt-2">
         <p className="text-muted">No new transaction needed?</p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex gap-2.5 *:grow">
           <Button
             variant="secondary"
             disabled={busy}
@@ -450,49 +451,55 @@ function BillRow({ bill, compact }: { bill: Bill; compact?: boolean }) {
           ? 'Due today'
           : `Due ${formatDate(nextDue, locale)}`;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-      <div className="min-w-32 flex-1">
-        <p className="font-medium break-words">{bill.name}</p>
-        <p className="text-sm text-muted">
-          <span className={cx(overdue && 'font-semibold text-danger')}>{when}</span>
-          {!compact && ` · ${repeatLabel(bill.unit, bill.every)}`}
+    <li className="py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 font-medium break-words">{bill.name}</p>
+        <p className="shrink-0 font-semibold tabular-nums">
+          {formatMoney(bill.amount, bill.currency, locale)}
         </p>
       </div>
-      <p className="font-semibold tabular-nums">
-        {formatMoney(bill.amount, bill.currency, locale)}
-      </p>
-      {canWrite && (
-        <div className="flex items-center gap-1">
-          {bill.active && nextDue && (
-            <Drawer
-              title="Pay"
-              trigger={
-                <Button variant="secondary" aria-label={`Pay ${bill.name}`}>
-                  Pay
-                </Button>
-              }
-            >
-              {(close) => <PayForm bill={bill} dueDate={nextDue} close={close} />}
-            </Drawer>
-          )}
-          {!compact && (
-            <Drawer
-              title={`Edit ${bill.kind}`}
-              trigger={
-                <button
-                  type="button"
-                  aria-label={`Edit ${bill.name}`}
-                  className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
-                >
-                  <Pencil size={18} aria-hidden />
-                </button>
-              }
-            >
-              {(close) => <BillForm bill={bill} close={close} />}
-            </Drawer>
-          )}
-        </div>
-      )}
+      <div className="flex min-h-11 items-center gap-3">
+        <p className="min-w-0 flex-1 text-[0.8125rem] text-muted">
+          <span className={cx(overdue && 'font-semibold text-danger')}>{when}</span>
+          {!compact && <span className="block">{repeatLabel(bill.unit, bill.every)}</span>}
+        </p>
+        {canWrite && (
+          <div className="flex items-center gap-1">
+            {bill.active && nextDue && (
+              <Drawer
+                title="Pay"
+                trigger={
+                  <Button
+                    variant="secondary"
+                    aria-label={`Pay ${bill.name}`}
+                    className="min-h-10 px-4 text-sm"
+                  >
+                    Pay
+                  </Button>
+                }
+              >
+                {(close) => <PayForm bill={bill} dueDate={nextDue} close={close} />}
+              </Drawer>
+            )}
+            {!compact && (
+              <Drawer
+                title={`Edit ${bill.kind}`}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={`Edit ${bill.name}`}
+                    className="icon-button -mr-2"
+                  >
+                    <Pencil size={18} aria-hidden />
+                  </button>
+                }
+              >
+                {(close) => <BillForm bill={bill} close={close} />}
+              </Drawer>
+            )}
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -506,14 +513,13 @@ export function ComingUp() {
     data?.items.filter((bill) => bill.active && bill.nextDue && bill.nextDue <= until) ?? [];
   if (items.length === 0) return null;
   return (
-    <section className="mt-10 max-w-3xl">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-xl font-semibold">Bills coming up</h2>
-        <Link to="/bills" className="font-semibold text-accent underline underline-offset-4">
+    <section>
+      <GroupTitle title="Bills coming up">
+        <Link to="/bills" className="text-link text-sm">
           {items.length > 4 ? `See all ${items.length}` : 'See all'}
         </Link>
-      </div>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
+      </GroupTitle>
+      <ul className="panel rows">
         {items.slice(0, 4).map((bill) => (
           <BillRow key={bill.id} bill={bill} compact />
         ))}
@@ -541,16 +547,15 @@ export function BillsPage() {
   );
   const group = (title: string, items: Bill[], cost?: string) =>
     items.length > 0 && (
-      <section className="mb-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 className="text-xl font-semibold">{title}</h2>
+      <section className="mb-7">
+        <GroupTitle title={title}>
           {cost && !isZero(cost) && (
-            <p className="text-muted">
+            <p className="text-sm text-muted tabular-nums">
               About {formatMoney(cost, data!.currency, settings.locale)} a month
             </p>
           )}
-        </div>
-        <ul className="mt-2 divide-y divide-line border-y border-line">
+        </GroupTitle>
+        <ul className="panel rows">
           {items.map((bill) => (
             <BillRow key={bill.id} bill={bill} />
           ))}
@@ -559,7 +564,7 @@ export function BillsPage() {
     );
   const active = data?.items.filter(running) ?? [];
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Bills" action={data && data.items.length > 0 && add} />
       {query.isPending ? (
         <Loading label="Loading bills" />
@@ -578,7 +583,7 @@ export function BillsPage() {
               <Notice>
                 Monthly costs leave out {new Intl.ListFormat('en').format(data!.missingRates)},
                 because there is no exchange rate.{' '}
-                <Link to="/settings/exchange-rates" className="font-semibold underline">
+                <Link to="/settings/exchange-rates" className="text-link">
                   Add a rate
                 </Link>
               </Notice>

@@ -11,6 +11,9 @@ export default defineConfig({
     baseURL: 'http://localhost:4100',
     // Uses the installed Chrome. Set PW_CHANNEL=chromium after `npx playwright install chromium` to change that.
     channel: process.env.PW_CHANNEL ?? 'chrome',
+    // Finora is made for phones. Animations are off, so nothing is tested halfway through one.
+    viewport: { width: 390, height: 844 },
+    contextOptions: { reducedMotion: 'reduce' },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

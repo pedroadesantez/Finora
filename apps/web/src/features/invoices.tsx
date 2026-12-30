@@ -55,7 +55,7 @@ export function StateBadge({ state }: { state: InvoiceSummary['state'] }) {
   return (
     <span
       className={cx(
-        'inline-block rounded-full px-2.5 py-0.5 text-sm font-semibold',
+        'inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold',
         state === 'overdue'
           ? 'bg-danger-soft text-danger'
           : state === 'unpaid'
@@ -99,10 +99,10 @@ export function InvoicesPage({ direction }: { direction: InvoiceDirection }) {
     </Button>
   );
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title={word.title} action={!(nothing && !filtered) && add} />
       {!(nothing && !filtered) && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-2 gap-3 *:first:col-span-2">
           <form
             role="search"
             onSubmit={(event) => {
@@ -156,23 +156,23 @@ export function InvoicesPage({ direction }: { direction: InvoiceDirection }) {
         )
       ) : (
         <div className={cx(query.isPlaceholderData && 'opacity-60')}>
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="panel rows">
             {query.data.data.map((invoice) => (
               <li key={invoice.id}>
                 <Link
                   to={`${word.path}/${invoice.id}`}
-                  className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 py-3 hover:bg-sunken md:grid-cols-[minmax(0,1fr)_7rem_11rem_9rem]"
+                  className="grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3.5 active:opacity-60"
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{invoice.contactName}</span>
-                    <span className="block truncate text-sm text-muted">
+                    <span className="block truncate text-[0.8125rem] text-muted">
                       {invoice.number ?? 'No number'} · {formatDate(invoice.issueDate, locale)}
                     </span>
                   </span>
-                  <span className="order-3 md:order-none">
+                  <span className="order-3">
                     <StateBadge state={invoice.state} />
                   </span>
-                  <span className="order-4 text-right text-sm text-muted md:order-none md:text-left">
+                  <span className="order-4 text-right text-[0.8125rem] text-muted">
                     {(invoice.state === 'unpaid' || invoice.state === 'overdue') &&
                       `Due ${formatDate(invoice.dueDate, locale)}`}
                   </span>

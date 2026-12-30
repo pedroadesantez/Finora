@@ -3,10 +3,11 @@ import type { Dashboard } from '@finora/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { formatCompact, formatMoney, formatMonth } from '../lib/money';
+import { cx } from '../lib/util';
 
-/** A round step that gives about four gridlines. */
+/** A round step that gives about three gridlines. */
 function niceStep(range: number) {
-  const rough = range / 4 || 1;
+  const rough = range / 3 || 1;
   const power = 10 ** Math.floor(Math.log10(rough));
   return ([1, 2, 5, 10].find((n) => n * power >= rough) ?? 10) * power;
 }
@@ -65,34 +66,34 @@ export function CashFlowChart({
   const values = trend.flatMap((m) => [Number(m.income), Number(m.expenses)]);
   const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
   const { top, bottom, ticks } = scale(low, high);
-  const area = { left: 52, right: 4, top: 10, height: 200 };
+  const area = { left: 44, right: 4, top: 10, height: 160 };
   const y = (value: number) => area.top + ((top - value) / (top - bottom)) * area.height;
   const band = Math.max(0, (width - area.left - area.right) / trend.length);
-  const bar = Math.min(24, Math.max(3, (band - Math.min(14, band / 3)) / 2));
+  const bar = Math.min(14, Math.max(3, (band - Math.min(14, band / 3)) / 2));
   const money = (amount: string) => formatMoney(amount, currency, locale);
   const shown = active === null ? null : trend[active];
   const every = Math.max(1, Math.ceil(34 / (band || 34)));
 
   return (
     <div>
-      <ul className="mb-3 flex gap-5 text-sm">
+      <ul className="mb-3 flex gap-5 text-[0.8125rem] text-muted">
         {series.map(({ key, label, swatch }) => (
           <li key={key} className="flex items-center gap-2">
             <span
               aria-hidden
-              className={`size-3 rounded-sm [print-color-adjust:exact] ${swatch}`}
+              className={`size-2.5 rounded-full [print-color-adjust:exact] ${swatch}`}
             />
             {label}
           </li>
         ))}
       </ul>
-      <div ref={box} className="relative h-60" onPointerLeave={() => setActive(null)}>
+      <div ref={box} className="relative h-50" onPointerLeave={() => setActive(null)}>
         {width > 0 && (
           <svg
             width={width}
-            height={240}
+            height={200}
             // On paper the page may be narrower than the screen was.
-            viewBox={`0 0 ${width} 240`}
+            viewBox={`0 0 ${width} 200`}
             aria-hidden
             className="block max-w-full text-muted"
           >
@@ -103,13 +104,13 @@ export function CashFlowChart({
                   x2={width - area.right}
                   y1={y(tick)}
                   y2={y(tick)}
-                  className={tick === 0 ? 'stroke-control' : 'stroke-line'}
+                  className={tick === 0 ? 'stroke-control/60' : 'stroke-line'}
                 />
                 <text
                   x={area.left - 8}
                   y={y(tick) + 4}
                   textAnchor="end"
-                  className="fill-current text-[13px] tabular-nums"
+                  className="fill-current text-[11px] tabular-nums"
                 >
                   {formatCompact(tick, locale)}
                 </text>
@@ -127,22 +128,23 @@ export function CashFlowChart({
                     x={area.left + band * i}
                     y={0}
                     width={band}
-                    height={240}
+                    height={200}
                     className={active === i ? 'fill-ink/5' : 'fill-transparent'}
                   />
                   {series.map(({ key, fill }, s) => (
                     <path
                       key={key}
-                      className={fill}
+                      className={cx(fill, 'animate-grow-y')}
+                      style={{ transformOrigin: `0 ${y(0)}px`, animationDelay: `${i * 35}ms` }}
                       d={barPath(middle + (s ? 1 : -1 - bar), bar, y(0), y(Number(month[key])))}
                     />
                   ))}
                   {(trend.length - 1 - i) % every === 0 && (
                     <text
                       x={middle}
-                      y={232}
+                      y={194}
                       textAnchor="middle"
-                      className="fill-current text-[13px]"
+                      className="fill-current text-[11px]"
                     >
                       {formatMonth(month.month, locale, 'short')}
                     </text>
@@ -154,7 +156,7 @@ export function CashFlowChart({
         )}
         {shown && (
           <div
-            className="pointer-events-none absolute top-0 z-10 w-52 rounded-lg border border-line bg-surface p-3 text-sm shadow-lg"
+            className="pointer-events-none absolute top-0 z-10 w-52 animate-pop-in rounded-2xl border border-line bg-surface p-3 text-[0.8125rem] shadow-float"
             style={{
               left: Math.min(
                 Math.max(0, area.left + band * (active! + 0.5) - 104),
@@ -166,7 +168,7 @@ export function CashFlowChart({
             {([...series, { key: 'net', label: 'Net', swatch: '' }] as const).map(
               ({ key, label, swatch }) => (
                 <p key={key} className="flex items-center gap-2 tabular-nums">
-                  <span className={`size-2.5 rounded-sm ${swatch}`} />
+                  <span className={`size-2 rounded-full ${swatch}`} />
                   <span className="flex-1 text-muted">{label}</span>
                   {money(shown[key])}
                 </p>
@@ -177,7 +179,7 @@ export function CashFlowChart({
       </div>
       {table && (
         <details className="mt-3">
-          <summary className="w-fit cursor-pointer font-medium text-accent">
+          <summary className="text-link flex min-h-9 w-fit cursor-pointer items-center text-sm">
             Show as a table
           </summary>
           <div
@@ -186,7 +188,7 @@ export function CashFlowChart({
             role="group"
             aria-label="Cash flow by month"
           >
-            <table className="w-full text-right text-sm tabular-nums">
+            <table className="w-full text-right text-[0.8125rem] tabular-nums">
               <thead className="text-muted">
                 <tr>
                   {['Month', 'Income', 'Expenses', 'Net'].map((name) => (
@@ -236,11 +238,11 @@ export function SpendingBars({
 }) {
   const largest = spending[0]?.amount ?? '0';
   return (
-    <ul className="space-y-3.5">
+    <ul className="space-y-4">
       {spending.map(({ categoryId, name, amount }) => (
         <li key={categoryId ?? 'none'}>
           <div className="mb-1 flex justify-between gap-3">
-            <Link to={linkFor(categoryId)} className="truncate underline-offset-4 hover:underline">
+            <Link to={linkFor(categoryId)} className="-my-2 truncate py-2">
               {name ?? 'No category'}
             </Link>
             <span className="font-medium tabular-nums">
@@ -249,12 +251,38 @@ export function SpendingBars({
           </div>
           <div
             aria-hidden
-            className="h-2.5 rounded-r bg-chart-out"
+            className="h-1.5 origin-left animate-grow-x rounded-full bg-chart-out"
             style={{ width: `${Math.max(0, ratio(amount, largest)) * 100}%` }}
           />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The shape of a development, beside the figures that say it. */
+export function Sparkline({ values }: { values: number[] }) {
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const points = values.map(
+    (value, i) =>
+      `${(i / (values.length - 1)) * 100},${high === low ? 24 : 6 + (1 - (value - low) / (high - low)) * 40}`,
+  );
+  return (
+    <svg
+      viewBox="0 0 100 56"
+      preserveAspectRatio="none"
+      aria-hidden
+      className="-mx-5 mt-3 block h-16 w-[calc(100%+2.5rem)] animate-draw"
+    >
+      <polygon points={`0,56 ${points.join(' ')} 100,56`} className="fill-lime/10" />
+      <polyline
+        points={points.join(' ')}
+        className="fill-none stroke-lime"
+        strokeWidth={2}
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 
@@ -292,7 +320,7 @@ export function BalanceChart({
   const [active, setActive] = useState<number | null>(null);
   const values = history.map((m) => Number(m.net));
   const { top, bottom, ticks } = scale(Math.min(0, ...values), Math.max(0, ...values));
-  const area = { left: 52, right: 4, top: 10, height: 200 };
+  const area = { left: 44, right: 4, top: 10, height: 160 };
   const y = (value: number) => area.top + ((top - value) / (top - bottom)) * area.height;
   const band = Math.max(0, (width - area.left - area.right) / history.length);
   const x = (i: number) => area.left + band * (i + 0.5);
@@ -304,13 +332,13 @@ export function BalanceChart({
 
   return (
     <div>
-      <div ref={box} className="relative h-60" onPointerLeave={() => setActive(null)}>
+      <div ref={box} className="relative h-50" onPointerLeave={() => setActive(null)}>
         {width > 0 && (
           <svg
             width={width}
-            height={240}
+            height={200}
             // On paper the page may be narrower than the screen was.
-            viewBox={`0 0 ${width} 240`}
+            viewBox={`0 0 ${width} 200`}
             aria-hidden
             className="block max-w-full text-muted"
           >
@@ -321,13 +349,13 @@ export function BalanceChart({
                   x2={width - area.right}
                   y1={y(tick)}
                   y2={y(tick)}
-                  className={tick === 0 ? 'stroke-control' : 'stroke-line'}
+                  className={tick === 0 ? 'stroke-control/60' : 'stroke-line'}
                 />
                 <text
                   x={area.left - 8}
                   y={y(tick) + 4}
                   textAnchor="end"
-                  className="fill-current text-[13px] tabular-nums"
+                  className="fill-current text-[11px] tabular-nums"
                 >
                   {formatCompact(tick, locale)}
                 </text>
@@ -342,10 +370,16 @@ export function BalanceChart({
                 className="stroke-control"
               />
             )}
+            {!projected && values.length > 1 && (
+              <polygon
+                points={`${x(0)},${y(0)} ${values.map((value, i) => `${x(i)},${y(value)}`).join(' ')} ${x(values.length - 1)},${y(0)}`}
+                className="animate-draw fill-chart-in/10"
+              />
+            )}
             <polyline
               points={values.map((value, i) => `${x(i)},${y(value)}`).join(' ')}
-              className="fill-none stroke-chart-in"
-              strokeWidth={2}
+              className="animate-draw fill-none stroke-chart-in"
+              strokeWidth={2.25}
               strokeDasharray={projected ? '6 5' : undefined}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -360,7 +394,7 @@ export function BalanceChart({
                   x={x(i) - band / 2}
                   y={0}
                   width={band}
-                  height={240}
+                  height={200}
                   className="fill-transparent"
                 />
                 {(i === active || i === values.length - 1) && (
@@ -369,15 +403,15 @@ export function BalanceChart({
                     cy={y(value)}
                     r={5}
                     strokeWidth={2}
-                    className="fill-chart-in stroke-canvas"
+                    className="fill-chart-in stroke-surface"
                   />
                 )}
                 {(values.length - 1 - i) % every === 0 && (
                   <text
                     x={x(i)}
-                    y={232}
+                    y={194}
                     textAnchor={x(i) + room / 2 > width ? 'end' : 'middle'}
-                    className="fill-current text-[13px]"
+                    className="fill-current text-[11px]"
                   >
                     {nameOf(history[i]!.month, true)}
                   </text>
@@ -388,7 +422,7 @@ export function BalanceChart({
         )}
         {shown && (
           <div
-            className="pointer-events-none absolute top-0 z-10 w-52 rounded-lg border border-line bg-surface p-3 text-sm shadow-lg"
+            className="pointer-events-none absolute top-0 z-10 w-52 animate-pop-in rounded-2xl border border-line bg-surface p-3 text-[0.8125rem] shadow-float"
             style={{
               // Beside the point rather than over it.
               left:
@@ -409,11 +443,11 @@ export function BalanceChart({
       </div>
       {table && (
         <details className="mt-3">
-          <summary className="w-fit cursor-pointer font-medium text-accent">
+          <summary className="text-link flex min-h-9 w-fit cursor-pointer items-center text-sm">
             Show as a table
           </summary>
           <div className="mt-2 overflow-x-auto" tabIndex={0} role="group" aria-label={caption}>
-            <table className="w-full text-right text-sm tabular-nums">
+            <table className="w-full text-right text-[0.8125rem] tabular-nums">
               <thead className="text-muted">
                 <tr>
                   {[period, ...columns.map(([, label]) => label)].map((name) => (

@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   Drawer,
   EmptyState,
+  GroupTitle,
   LoadError,
   Loading,
   Meter,
@@ -95,8 +96,8 @@ function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
         error={errors.targetDate?.message}
         {...form.register('targetDate')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           {goal ? 'Save changes' : 'Add goal'}
         </Button>
         {goal && (
@@ -209,11 +210,11 @@ function ContributionForm({ goal, close }: { goal: Goal; close: () => void }) {
           error={errors.note?.message}
           {...form.register('note')}
         />
-        <Button type="submit" busy={busy}>
+        <Button type="submit" busy={busy} className="min-h-13 w-full">
           Save
         </Button>
       </form>
-      <h3 className="mt-10 text-lg font-semibold">History</h3>
+      <h3 className="mt-8">History</h3>
       {history.isPending ? (
         <Loading />
       ) : history.isError ? (
@@ -221,7 +222,7 @@ function ContributionForm({ goal, close }: { goal: Goal; close: () => void }) {
       ) : history.data.length === 0 ? (
         <p className="mt-2 text-muted">Nothing set aside yet.</p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <ul className="mt-2 rows">
           {history.data.map((item) => (
             <li key={item.id} className="flex min-h-14 items-center gap-3">
               <span className="min-w-0 flex-1">
@@ -239,7 +240,7 @@ function ContributionForm({ goal, close }: { goal: Goal; close: () => void }) {
                     type="button"
                     aria-label={`Remove ${formatMoney(item.amount, goal.currency, locale, true)}`}
                     disabled={removal.busy}
-                    className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
+                    className="icon-button"
                   >
                     <Trash2 size={18} aria-hidden />
                   </button>
@@ -268,19 +269,22 @@ function GoalRow({ goal }: { goal: Goal }) {
   const money = (amount: string) => formatMoney(amount, goal.currency, locale);
   const late = !goal.reached && goal.targetDate && !goal.monthly;
   return (
-    <li className="py-6 first:pt-0">
+    <li className="panel py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p className="min-w-0 text-lg font-semibold break-words">{goal.name}</p>
-        <p className="font-medium tabular-nums">
-          {money(goal.saved)}{' '}
-          <span className="font-normal text-muted">of {money(goal.target)}</span>
+        <p className="min-w-0 text-[1.0625rem] font-semibold tracking-[-0.01em] break-words">
+          {goal.name}
         </p>
+        <p className="font-semibold tabular-nums">{Math.floor(goal.progress * 100)}%</p>
       </div>
+      <p className="mt-2 tabular-nums">
+        <span className="figure-md">{money(goal.saved)}</span>{' '}
+        <span className="text-sm text-muted">of {money(goal.target)}</span>
+      </p>
       <div className="my-3">
         <Meter value={goal.progress} label={`${goal.name} saved`} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted">
+      <div className="space-y-4">
+        <p className="text-sm text-muted">
           {goal.reached
             ? 'Goal reached'
             : late
@@ -290,7 +294,7 @@ function GoalRow({ goal }: { goal: Goal }) {
                 : `${money(goal.remaining)} to go`}
         </p>
         {canWrite && (
-          <div className="flex gap-3">
+          <div className="flex gap-2.5 *:grow">
             {!goal.archived && (
               <Drawer
                 title="Update savings"
@@ -338,7 +342,7 @@ export function GoalsPage() {
     </Drawer>
   );
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Goals" action={goals.length > 0 && add} />
       {query.isPending ? (
         <Loading label="Loading goals" />
@@ -352,15 +356,15 @@ export function GoalsPage() {
         />
       ) : (
         <>
-          <ul className="divide-y divide-line">
+          <ul className="space-y-3">
             {active.map((goal) => (
               <GoalRow key={goal.id} goal={goal} />
             ))}
           </ul>
           {archived.length > 0 && (
-            <section className="mt-10">
-              <h2 className="mb-5 text-xl font-semibold">Archived</h2>
-              <ul className="divide-y divide-line">
+            <section className="mt-8">
+              <GroupTitle title="Archived" />
+              <ul className="space-y-3">
                 {archived.map((goal) => (
                   <GoalRow key={goal.id} goal={goal} />
                 ))}

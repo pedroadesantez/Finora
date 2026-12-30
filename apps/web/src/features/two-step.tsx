@@ -51,7 +51,7 @@ function QrCode({ text }: { text: string }) {
       aria-label="QR code for your authenticator app"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className="size-52 rounded-lg border border-line"
+      className="mx-auto size-52 rounded-2xl"
     >
       <path fill="#fff" d={`M0 0h${size}v${size}h-${size}z`} />
       <path fill="#000" d={path} />
@@ -70,13 +70,13 @@ function CodeList({ codes, done }: { codes: string[]; done: () => void }) {
       </Notice>
       <ul
         aria-label="Recovery codes"
-        className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-line p-4 font-mono"
+        className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-control bg-sunken p-5 font-mono"
       >
         {codes.map((code) => (
           <li key={code}>{code}</li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2.5 *:grow">
         <Button
           variant="secondary"
           onClick={() =>
@@ -132,7 +132,7 @@ function PasswordStep({ onDone }: { onDone: (setup: TwoStepSetup) => void }) {
         error={errors.password?.message}
         {...form.register('password')}
       />
-      <Button type="submit" busy={isSubmitting}>
+      <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         Continue
       </Button>
     </form>
@@ -159,7 +159,7 @@ function ScanStep({ setup, onDone }: { setup: TwoStepSetup; onDone: (codes: stri
       <p>Scan this with your authenticator app.</p>
       <QrCode text={setup.link} />
       <p>
-        <a href={setup.link} className="font-semibold text-accent underline underline-offset-4">
+        <a href={setup.link} className="text-link">
           On this phone? Open your authenticator app
         </a>
       </p>
@@ -176,7 +176,7 @@ function ScanStep({ setup, onDone }: { setup: TwoStepSetup; onDone: (codes: stri
         error={errors.code?.message}
         {...form.register('code')}
       />
-      <Button type="submit" busy={isSubmitting}>
+      <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         Turn on
       </Button>
     </form>

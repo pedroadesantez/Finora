@@ -85,22 +85,26 @@ function itemsByDay(data: Calendar, locale: string) {
   return days;
 }
 
+const marks = { urgent: 'bg-danger', normal: 'bg-chart-in', done: 'bg-control/60' };
+
 function Entry({ item }: { item: Item }) {
   return (
-    <Link
-      to={item.to}
-      className={cx(
-        'block rounded-md px-2 py-1.5 text-sm leading-snug hover:underline',
-        item.tone === 'urgent'
-          ? 'bg-danger-soft'
-          : item.tone === 'normal'
-            ? 'bg-accent-soft'
-            : 'bg-sunken',
-      )}
-    >
-      <span className="block truncate font-medium">{item.title}</span>
-      <span className="block break-words">{item.detail}</span>
-    </Link>
+    <li>
+      <Link to={item.to} className="flex min-h-15 items-center gap-3 py-2.5 active:opacity-60">
+        <span aria-hidden className={cx('h-8 w-1 shrink-0 rounded-full', marks[item.tone])} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{item.title}</span>
+          <span
+            className={cx(
+              'block text-[0.8125rem] break-words',
+              item.tone === 'urgent' ? 'font-medium text-danger' : 'text-muted',
+            )}
+          >
+            {item.detail}
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -109,6 +113,8 @@ export function CalendarPage() {
   const { locale, weekStartsOn, timezone } = settings;
   const today = todayIn(timezone);
   const [month, setMonth] = useState(today.slice(0, 7));
+  /** A day someone tapped. Without one, the whole month is listed. */
+  const [day, setDay] = useState<string | null>(null);
   const query = useQuery(calendarQuery(workspace.id, month));
   const nav = (
     <MonthNav
@@ -138,89 +144,86 @@ export function CalendarPage() {
   for (let date = start; date <= lastDay(shown); date = addDays(date, 7)) {
     weeks.push(Array.from({ length: 7 }, (_, i) => addDays(date, i)));
   }
-  const busy = [...items.keys()].sort();
+  const chosen = day?.startsWith(shown) ? day : null;
+  const listed = [...items.keys()].sort().filter((date) => !chosen || date === chosen);
   return (
     <>
       <PageHeader title="Calendar" />
       {nav}
       <div
         aria-busy={query.isPlaceholderData}
-        className={cx('mt-5', query.isPlaceholderData && 'opacity-60')}
+        className={cx('mt-3 transition-opacity', query.isPlaceholderData && 'opacity-60')}
       >
-        <table className="hidden w-full table-fixed border-collapse lg:table">
-          <caption className="sr-only">{formatMonth(shown, locale)}</caption>
-          <thead>
-            <tr>
-              {weeks[0]!.map((date) => (
-                <th
-                  key={date}
-                  scope="col"
-                  className="pb-2 text-left text-sm font-medium text-muted"
+        <div className="panel grid grid-cols-7 px-2 py-3 text-center">
+          {weeks[0]!.map((date) => (
+            <span key={date} aria-hidden className="pb-1.5 text-xs font-medium text-muted">
+              {formatDate(date, locale, { weekday: 'narrow' })}
+            </span>
+          ))}
+          {weeks.flat().map((date) => {
+            if (!date.startsWith(shown)) return <span key={date} />;
+            const found = items.get(date) ?? [];
+            const name = formatDate(date, locale, { day: 'numeric', month: 'long' });
+            return (
+              <button
+                key={date}
+                type="button"
+                disabled={found.length === 0}
+                aria-label={`${name}, ${found.length === 1 ? '1 item' : `${found.length} items`}`}
+                aria-pressed={date === chosen}
+                aria-current={date === today ? 'date' : undefined}
+                onClick={() => setDay(date === chosen ? null : date)}
+                className="grid h-12 place-items-center content-center gap-1 rounded-xl transition active:scale-92"
+              >
+                <span
+                  className={cx(
+                    'grid size-8 place-items-center rounded-full text-sm tabular-nums transition-colors',
+                    date === chosen
+                      ? 'bg-accent font-semibold text-on-accent'
+                      : date === today
+                        ? 'bg-accent-soft font-semibold text-ink'
+                        : found.length === 0 && 'text-muted',
+                  )}
                 >
-                  {formatDate(date, locale, { weekday: 'short' })}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {weeks.map((week) => (
-              <tr key={week[0]}>
-                {week.map((date) => {
-                  const inside = date.startsWith(shown);
-                  return (
-                    <td
-                      key={date}
-                      className={cx(
-                        'h-28 border border-line p-1.5 align-top',
-                        !inside && 'bg-sunken',
-                      )}
-                    >
-                      {inside && (
-                        <>
-                          <span
-                            aria-current={date === today ? 'date' : undefined}
-                            className={cx(
-                              'mb-1 inline-grid size-7 place-items-center rounded-full text-sm tabular-nums',
-                              date === today && 'bg-accent font-semibold text-on-accent',
-                            )}
-                          >
-                            {Number(date.slice(8))}
-                          </span>
-                          <div className="space-y-1">
-                            {items.get(date)?.map((item) => (
-                              <Entry key={item.key} item={item} />
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="lg:hidden">
-          {busy.length === 0 ? (
-            <p className="py-6 text-muted">Nothing on the calendar this month.</p>
-          ) : (
-            <ol className="divide-y divide-line">
-              {busy.map((date) => (
-                <li key={date} className="py-4">
-                  <h3 className="mb-2 font-semibold">
-                    {formatDate(date, locale, { weekday: 'long', day: 'numeric', month: 'long' })}
-                    {date === today && <span className="font-normal text-muted"> · Today</span>}
-                  </h3>
-                  <div className="space-y-1.5">
-                    {items.get(date)!.map((item) => (
-                      <Entry key={item.key} item={item} />
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
+                  {Number(date.slice(8))}
+                </span>
+                <span className="flex h-1 gap-0.5">
+                  {found.slice(0, 3).map((item) => (
+                    <span key={item.key} className={cx('size-1 rounded-full', marks[item.tone])} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
         </div>
+        {chosen && (
+          <button
+            type="button"
+            className="text-link mt-4 px-1 text-sm"
+            onClick={() => setDay(null)}
+          >
+            Show the whole month
+          </button>
+        )}
+        {listed.length === 0 ? (
+          <p className="mt-6 px-1 text-muted">Nothing on the calendar this month.</p>
+        ) : (
+          <ol className="mt-6 space-y-5">
+            {listed.map((date) => (
+              <li key={date}>
+                <h3 className="mb-2 px-1 text-[0.8125rem] font-medium text-muted">
+                  {formatDate(date, locale, { weekday: 'long', day: 'numeric', month: 'long' })}
+                  {date === today && ' · Today'}
+                </h3>
+                <ul className="panel rows">
+                  {items.get(date)!.map((item) => (
+                    <Entry key={item.key} item={item} />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        )}
         {query.data.missingRates.length > 0 && (
           <p className="mt-4 text-muted">
             Daily totals leave out {new Intl.ListFormat('en').format(query.data.missingRates)},

@@ -278,14 +278,14 @@ function LoadedForm({
       )}
       {kinds.length > 1 && !isBusiness && (
         <fieldset>
-          <legend className="mb-1.5 font-medium">Type</legend>
-          <div className="flex rounded-lg border border-control p-1">
+          <legend className="sr-only">Type</legend>
+          <div className="flex rounded-full bg-sunken p-1">
             {kinds.map((value) => (
               <label
                 key={value}
                 className={cx(
-                  'grid min-h-10 flex-1 cursor-pointer place-items-center rounded-md px-1 font-medium has-focus-visible:outline-2 has-focus-visible:outline-accent',
-                  kind === value ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink',
+                  'grid min-h-10 flex-1 cursor-pointer place-items-center rounded-full px-1 text-sm font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent',
+                  kind === value ? 'bg-surface text-ink shadow-xs' : 'text-muted',
                 )}
               >
                 <input
@@ -301,6 +301,15 @@ function LoadedForm({
           {kind === 'refund' && <p className="mt-1.5 text-sm text-muted">{refundHint}</p>}
         </fieldset>
       )}
+      <TextField
+        prominent
+        label={currency ? `Amount (${currency})` : 'Amount'}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder={amountExample(currency ?? workspace.baseCurrency, locale)}
+        error={errors.amount?.message}
+        {...form.register('amount')}
+      />
       <SelectField
         label={isTransfer ? 'From account' : 'Account'}
         placeholder="Choose an account"
@@ -317,14 +326,6 @@ function LoadedForm({
           {...form.register('toAccountId')}
         />
       )}
-      <TextField
-        label={currency ? `Amount (${currency})` : 'Amount'}
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder={amountExample(currency ?? workspace.baseCurrency, locale)}
-        error={errors.amount?.message}
-        {...form.register('amount')}
-      />
       {isTransfer && needsReceived({ accountId, toAccountId }) && (
         <TextField
           label={`Amount received (${toCurrency})`}
@@ -353,10 +354,10 @@ function LoadedForm({
         />
       )}
       <TextField label="Date" type="date" error={errors.date?.message} {...form.register('date')} />
-      <label className="flex min-h-11 items-start gap-3">
+      <label className="flex min-h-11 items-center gap-3 px-1">
         <input
           type="checkbox"
-          className="mt-1 size-5 accent-accent"
+          className="size-5 shrink-0 accent-accent"
           {...form.register('pending')}
         />
         <span>
@@ -370,8 +371,8 @@ function LoadedForm({
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={isSubmitting} disabled={deleting}>
+      <div className="form-actions">
+        <Button type="submit" busy={isSubmitting} disabled={deleting} className="min-h-13">
           {record ? 'Save changes' : `Save ${kindLabels[kind].toLowerCase()}`}
         </Button>
         {record && (

@@ -1,9 +1,16 @@
-import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { codeFor, stepAt } from '../apps/api/src/lib/totp';
-import { addAccount, createUser, drawer, expect, inspect, PASSWORD, signIn, test } from './helpers';
-
-const signOut = (page: Page) => page.getByRole('button', { name: 'Sign out' }).click();
+import {
+  addAccount,
+  createUser,
+  drawer,
+  expect,
+  inspect,
+  PASSWORD,
+  signIn,
+  signOut,
+  test,
+} from './helpers';
 
 test('two-step sign-in: turn on, sign in, recover and turn off', async ({ page, request }) => {
   const email = await createUser(request);

@@ -111,7 +111,7 @@ function BusinessFields({ close }: { close: () => void }) {
         error={errors.country?.message}
         {...form.register('country')}
       />
-      <Button type="submit" busy={isSubmitting}>
+      <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         Add business
       </Button>
     </form>
@@ -221,7 +221,7 @@ function ProfileFields({ profile }: { profile: BusinessProfile }) {
         error={errors.footer?.message}
         {...form.register('footer')}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5">
         <TextField
           label="Number starts with"
           error={errors.invoicePrefix?.message}
@@ -278,15 +278,20 @@ export function SalesAndTax() {
   const { currency, sales, purchases, taxDifference, missingRates } = query.data;
   const money = (amount: string) => formatMoney(amount, currency, settings.locale);
   const waiting = (side: typeof sales, title: string, to: string) => (
-    <p>
-      <Link to={`${to}?state=open`} className="underline underline-offset-4">
-        {title}
-      </Link>{' '}
-      <span className="font-semibold tabular-nums">{money(side.open)}</span>
-      {!isZero(side.overdue) && (
-        <span className="text-danger"> · {money(side.overdue)} overdue</span>
-      )}
-    </p>
+    <Link
+      to={`${to}?state=open`}
+      className="flex min-h-15 items-center justify-between gap-3 py-2.5 active:opacity-60"
+    >
+      <span className="font-medium">{title}</span>{' '}
+      <span className="text-right">
+        <span className="font-semibold tabular-nums">{money(side.open)}</span>
+        {!isZero(side.overdue) && (
+          <span className="block text-[0.8125rem] font-medium text-danger">
+            {money(side.overdue)} overdue
+          </span>
+        )}
+      </span>
+    </Link>
   );
   const columns = [
     ['Sales', sales.net],
@@ -296,14 +301,14 @@ export function SalesAndTax() {
     ['Tax difference', taxDifference],
   ] as const;
   return (
-    <section className="mt-10 border-t border-line pt-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold">Invoices</h2>
+    <section>
+      <div className="mb-2.5 flex items-center justify-between gap-4 px-1">
+        <h2>Invoices</h2>
         <select
           aria-label="Period"
           value={period}
           onChange={(event) => setPeriod(event.target.value as Period)}
-          className="min-h-11 rounded-lg border border-control bg-surface px-3"
+          className="min-h-11 rounded-full bg-surface pr-9 pl-4 text-sm font-medium"
         >
           {Object.entries(PERIODS).map(([value, label]) => (
             <option key={value} value={value}>
@@ -313,22 +318,25 @@ export function SalesAndTax() {
         </select>
       </div>
       <MissingRates currencies={missingRates} />
-      <div className="mb-6 flex flex-wrap gap-x-12 gap-y-2">
+      <div className="panel rows mb-3">
         {waiting(sales, 'Customers owe you', '/invoices')}
         {waiting(purchases, 'You owe suppliers', '/purchases')}
       </div>
       <dl
         aria-busy={query.isPlaceholderData}
-        className={cx('flex flex-wrap gap-x-12 gap-y-4', query.isPlaceholderData && 'opacity-60')}
+        className={cx(
+          'panel grid grid-cols-2 gap-x-4 gap-y-4 py-5 *:last:col-span-2',
+          query.isPlaceholderData && 'opacity-60',
+        )}
       >
         {columns.map(([label, amount]) => (
           <div key={label}>
-            <dt className="text-muted">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{money(amount)}</dd>
+            <dt className="text-[0.8125rem] text-muted">{label}</dt>
+            <dd className="figure-md break-words">{money(amount)}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-sm text-muted">
+      <p className="mt-3 px-1 text-[0.8125rem] text-muted">
         By invoice date, before tax. Check with your accountant when tax is due where you are.
       </p>
     </section>

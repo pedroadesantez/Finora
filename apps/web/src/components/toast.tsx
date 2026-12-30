@@ -29,20 +29,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               if (!open) setItems((current) => current.filter(({ id }) => id !== item.id));
             }}
             className={cx(
-              'flex items-center gap-3 rounded-lg py-2 pr-1 pl-4 shadow-lg',
+              'flex animate-pop-in items-center gap-3 rounded-full py-1.5 pr-1.5 pl-5 shadow-float',
               item.kind === 'error' ? 'bg-danger text-on-danger' : 'bg-ink text-canvas',
             )}
           >
             <Toast.Description className="flex-1 font-medium">{item.message}</Toast.Description>
             <Toast.Close
               aria-label="Dismiss"
-              className="grid size-10 place-items-center rounded-lg"
+              className="grid size-10 place-items-center rounded-full"
             >
               <X size={18} aria-hidden />
             </Toast.Close>
           </Toast.Root>
         ))}
-        <Toast.Viewport className="fixed right-4 bottom-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" />
+        <Toast.Viewport className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md flex-col gap-2 outline-none" />
       </Toast.Provider>
     </ToastContext>
   );

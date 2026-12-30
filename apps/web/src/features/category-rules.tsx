@@ -33,8 +33,7 @@ import {
   useWorkspace,
 } from '../lib/records';
 
-const iconButton =
-  'grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink';
+const iconButton = 'icon-button';
 
 function RuleForm(props: { rule?: CategoryRule; close?: () => void }) {
   const { workspace } = useWorkspace();
@@ -99,7 +98,7 @@ function LoadedRuleForm({
         error={errors.categoryId?.message}
         {...form.register('categoryId')}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         {rule ? 'Save changes' : 'Add rule'}
       </Button>
     </form>
@@ -113,7 +112,7 @@ function Suggestions() {
   if (!data?.length) return null;
   return (
     <Section title="Suggestions" description="Descriptions you always give the same category.">
-      <ul className="divide-y divide-line">
+      <ul className="rows">
         {data.map(({ match, kind, categoryId, categoryName, uses }) => (
           <li key={kind + match} className="flex min-h-14 items-center gap-3 py-2">
             <span className="min-w-0 flex-1 break-words">
@@ -161,7 +160,7 @@ function Matches({ items }: { items: RuleMatch[] }) {
     }, 'Categories set');
   return (
     <>
-      <ul className="divide-y divide-line">
+      <ul className="rows">
         {items.map((item) => (
           <li key={item.id}>
             <label className="flex min-h-14 cursor-pointer items-center gap-3 py-2">
@@ -232,7 +231,7 @@ export function CategoryRulesPage() {
         ) : query.data.length === 0 ? (
           <p className="text-muted">None yet.</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="rows">
             {query.data.map((rule) => (
               <li key={rule.id} className="flex min-h-14 items-center gap-1 py-1">
                 <span className="min-w-0 flex-1 break-words">

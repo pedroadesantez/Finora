@@ -10,6 +10,15 @@
 
 The browser reaches the API on its own origin: through the Vite proxy in development, and by the API serving the built app (`WEB_DIST`) or a reverse proxy in production.
 
+## Interface
+
+Every screen is designed for a phone. On a wider window the app stays one phone-wide column, so links from emails still work in any browser. Only a workbook uses the full width.
+
+- **Tokens** for colors, corners, shadows and motion are in `apps/web/src/index.css`, for the light and the dark theme. Pages use their names (`bg-surface`, `text-muted`), never color values.
+- **Building blocks** are in `components/ui.tsx`: buttons, fields, sheets that slide up (`Drawer`, `ConfirmDialog`), headings, meters, empty and loading states. Lists are a `panel rows`.
+- **Brand:** forest green carries the main figure and main buttons, lime marks what is selected on dark ground. Typeface: Geist.
+- Motion stops for people who ask their phone for less of it. Text and controls keep the contrast of WCAG AA, which the browser tests check on every page in both themes.
+
 ## API conventions
 
 - Success is `{ data }`, and lists in pages add `meta: { page, pageSize, total }`. Errors are `{ error: { code, message, fields? } }`.

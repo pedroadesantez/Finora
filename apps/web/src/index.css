@@ -1,11 +1,11 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/geist/wght.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* Design tokens. Components use these names and never raw colours. */
 @theme inline {
-  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -21,60 +21,128 @@
   --color-danger-soft: var(--danger-soft);
   --color-on-danger: var(--on-danger);
   --color-positive: var(--positive);
+  --color-field: var(--field);
+  --color-brand: #183c32;
+  --color-on-brand: #f5f6f2;
+  --color-lime: #c5f277;
+  --color-on-lime: #101c19;
   --color-chart-in: var(--chart-in);
   --color-chart-out: var(--chart-out);
   --color-sheet: var(--sheet);
   --color-sheet-ink: var(--sheet-ink);
   --color-sheet-line: var(--sheet-line);
   --color-sheet-accent: var(--sheet-accent);
+  --radius-panel: 1.25rem;
+  --radius-control: 0.875rem;
+  --shadow-float: 0 1px 2px rgb(16 28 25 / 0.05), 0 12px 32px -8px rgb(16 28 25 / 0.22);
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-in: sheet-in 320ms var(--ease-out-soft);
+  --animate-sheet-out: sheet-out 180ms ease-in forwards;
+  --animate-fade-in: fade-in 200ms ease-out;
+  --animate-fade-out: fade-out 180ms ease-in forwards;
+  --animate-pop-in: pop-in 160ms var(--ease-out-soft);
+  --animate-grow-x: grow-x 600ms var(--ease-out-soft);
+  --animate-grow-y: grow-y 500ms var(--ease-out-soft) backwards;
+  --animate-draw: draw 800ms var(--ease-out-soft);
+  --animate-glow: glow 1.4s ease-in-out infinite alternate;
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes grow-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes draw {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes glow {
+    from {
+      opacity: 0.45;
+    }
+  }
 }
 
 :root {
   color-scheme: light;
-  --canvas: #ffffff;
+  --canvas: #f5f6f2;
   --surface: #ffffff;
-  --sunken: #f3f5f5;
-  --line: #dde2e2;
-  --control: #7f8a8b;
-  --ink: #14201f;
-  --muted: #546162;
-  --accent: #0b6469;
-  --accent-strong: #074b4f;
-  --accent-soft: #dff0ef;
+  --sunken: #ecefe8;
+  --line: #e4e8e0;
+  --control: #7f8b85;
+  --ink: #101c19;
+  --muted: #59665f;
+  --accent: #183c32;
+  --accent-strong: #101c19;
+  --accent-soft: #e4f3cb;
   --on-accent: #ffffff;
   --danger: #b3261e;
-  --danger-soft: #fcebe9;
+  --danger-soft: #fbe9e6;
   --on-danger: #ffffff;
-  --positive: #1a7146;
-  /* Checked for contrast and color blindness against each surface. */
-  --chart-in: #00908c;
-  --chart-out: #c8641b;
+  --positive: #12704f;
+  --field: #f0f2ec;
+  --chart-in: #0b7f5a;
+  --chart-out: #d9762b;
   /* Cells are paper in both themes, so colours from Excel files stay readable. */
   --sheet: #ffffff;
-  --sheet-ink: #14201f;
-  --sheet-line: #dde2e2;
-  --sheet-accent: #0b6469;
+  --sheet-ink: #101c19;
+  --sheet-line: #e1e5dd;
+  --sheet-accent: #12704f;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #101616;
-  --surface: #182020;
-  --sunken: #0b1010;
-  --line: #2b3636;
-  --control: #718080;
-  --ink: #e8eeed;
-  --muted: #a1afae;
-  --accent: #66c7c4;
-  --accent-strong: #8bdad7;
-  --accent-soft: #173a3b;
-  --on-accent: #062021;
-  --danger: #ff9b91;
-  --danger-soft: #3d1b18;
+  --canvas: #0c1614;
+  --surface: #14211d;
+  --sunken: #1d2d28;
+  --line: #22332d;
+  --control: #74837c;
+  --ink: #f5f6f2;
+  --muted: #9fada6;
+  --accent: #c5f277;
+  --accent-strong: #d8f9a0;
+  --accent-soft: #2a3f2c;
+  --on-accent: #101c19;
+  --danger: #ff9b8f;
+  --danger-soft: #3b1f1b;
   --on-danger: #2b0704;
-  --positive: #7fd3a6;
-  --chart-in: #2ba5a0;
-  --chart-out: #d9772f;
+  --positive: #7fddb0;
+  --field: #1b2a25;
+  --chart-in: #22a57c;
+  --chart-out: #de8340;
 }
 
 @layer base {
@@ -84,7 +152,29 @@
     height: 100%;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-[0.9375rem] leading-normal text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  /* Three steps of headings, the same on every page. */
+  h1 {
+    @apply text-[1.625rem] leading-tight font-semibold tracking-[-0.025em];
+  }
+  h2 {
+    @apply text-[1.0625rem] leading-snug font-semibold tracking-[-0.01em];
+  }
+  h3 {
+    @apply text-[0.9375rem] leading-snug font-semibold;
+  }
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237f8b85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  ::selection {
+    background: #c5f277;
+    color: #101c19;
   }
   button:not(:disabled),
   select:not(:disabled) {
@@ -99,11 +189,49 @@
   }
 }
 
+/* A group of related rows. One per group, never one per row. */
+@utility panel {
+  @apply rounded-panel bg-surface px-4;
+}
+@utility rows {
+  @apply divide-y divide-line;
+}
+/* Links inside running text. */
+@utility text-link {
+  @apply font-semibold text-accent underline decoration-accent/40 underline-offset-4;
+}
+@utility icon-button {
+  @apply grid size-11 shrink-0 place-items-center rounded-full text-muted transition active:scale-92 active:bg-sunken disabled:opacity-40;
+}
+/* The main figure of a page, then the ones beside it. */
+@utility figure-lg {
+  @apply text-[2.125rem] leading-tight font-semibold tracking-[-0.035em] tabular-nums;
+}
+@utility figure-md {
+  @apply text-lg leading-snug font-semibold tracking-[-0.02em] tabular-nums;
+}
+/* Saving stays within reach of the thumb while a long form scrolls. */
+@utility form-actions {
+  /* The sheet has 20px of padding below, which the bar covers. */
+  @apply sticky -bottom-5 z-10 -mx-5 -mb-5 flex flex-wrap gap-2.5 bg-surface px-5 pt-3 pb-5 *:grow;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+/* The keyboard takes the lower half: typing needs what is left. */
+@media (max-height: 520px) {
+  body:has(main :is(input, textarea):focus) .tab-bar,
+  .sheet-head:not(:focus-within):has(~ * :is(input, textarea):focus) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -115,21 +243,22 @@
     color-scheme: light;
     --canvas: #ffffff;
     --surface: #ffffff;
-    --sunken: #f3f5f5;
-    --line: #dde2e2;
-    --control: #7f8a8b;
-    --ink: #14201f;
-    --muted: #546162;
-    --accent: #0b6469;
-    --accent-strong: #074b4f;
-    --accent-soft: #dff0ef;
+    --sunken: #ecefe8;
+    --line: #e4e8e0;
+    --control: #7f8b85;
+    --ink: #101c19;
+    --muted: #59665f;
+    --accent: #183c32;
+    --accent-strong: #101c19;
+    --accent-soft: #e4f3cb;
     --on-accent: #ffffff;
     --danger: #b3261e;
-    --danger-soft: #fcebe9;
+    --danger-soft: #fbe9e6;
     --on-danger: #ffffff;
-    --positive: #1a7146;
-    --chart-in: #00908c;
-    --chart-out: #c8641b;
+    --positive: #12704f;
+    --field: #f0f2ec;
+    --chart-in: #0b7f5a;
+    --chart-out: #d9762b;
   }
   @page {
     margin: 16mm;

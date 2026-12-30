@@ -23,26 +23,25 @@ import {
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { showServerErrors } from '../lib/forms';
+import { showTheme } from '../lib/native';
 import { sessionQuery } from '../lib/session';
 import { currencyOptions, deviceTimeZone, safePath } from '../lib/util';
 
 /** Layout for signed-out pages. */
 export function AuthLayout() {
+  // Signing in happens on the brand's own dark ground, whatever the theme.
+  useEffect(() => {
+    showTheme(true, '#0c1614');
+    return () => showTheme(document.documentElement.dataset.theme === 'dark');
+  }, []);
   return (
-    <div className="grid min-h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="hidden bg-[#0b4c50] p-12 text-white lg:flex lg:flex-col lg:gap-[28vh]">
+    <div data-theme="dark" className="min-h-dvh bg-canvas pt-[env(safe-area-inset-top)] text-ink">
+      <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-6 pt-8 pb-10">
         <Logo />
-        <p className="max-w-sm text-4xl leading-tight font-semibold tracking-tight text-balance">
-          Your personal and business money, kept in one place.
+        <p className="mt-8 mb-10 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance">
+          Take control. <span className="text-accent">See the bigger picture.</span>
         </p>
-      </aside>
-      <main className="flex flex-col px-5 py-8 sm:px-10 lg:justify-center">
-        <div className="mb-10 lg:hidden">
-          <Logo />
-        </div>
-        <div className="mx-auto w-full max-w-md">
-          <Outlet />
-        </div>
+        <Outlet />
       </main>
     </div>
   );
@@ -69,14 +68,14 @@ function Page({
   return (
     <>
       <title>{`${title} · Finora`}</title>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-xl">{title}</h1>
       {intro && <p className="mt-2 text-muted">{intro}</p>}
-      <div className="mt-8 space-y-5">{children}</div>
+      <div className="mt-6 space-y-5">{children}</div>
     </>
   );
 }
 const TextLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="font-semibold text-accent underline underline-offset-4">
+  <Link to={to} className="text-link">
     {children}
   </Link>
 );
@@ -196,7 +195,7 @@ export function SignUpPage() {
           error={errors.baseCurrency?.message}
           {...form.register('baseCurrency')}
         />
-        <Button type="submit" busy={isSubmitting} className="w-full">
+        <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
           Create account
         </Button>
       </form>
@@ -261,7 +260,7 @@ export function SignInPage() {
             error={errors.code?.message}
             {...form.register('code')}
           />
-          <Button type="submit" busy={isSubmitting} className="w-full">
+          <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
             Sign in
           </Button>
         </form>
@@ -297,7 +296,7 @@ export function SignInPage() {
           error={errors.password?.message}
           {...form.register('password')}
         />
-        <Button type="submit" busy={isSubmitting} className="w-full">
+        <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
           Sign in
         </Button>
       </form>
@@ -339,7 +338,7 @@ export function ForgotPasswordPage() {
             error={errors.email?.message}
             {...form.register('email')}
           />
-          <Button type="submit" busy={isSubmitting} className="w-full">
+          <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
             Send reset link
           </Button>
         </form>
@@ -401,7 +400,7 @@ export function ResetPasswordPage() {
             error={errors.password?.message}
             {...form.register('password')}
           />
-          <Button type="submit" busy={isSubmitting} className="w-full">
+          <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
             Save new password
           </Button>
         </form>
@@ -441,7 +440,7 @@ export function VerifyEmailPage() {
     <Page title="Confirm your email" intro="One last step before you can sign in.">
       {state.error && <Notice kind="error">{state.error}</Notice>}
       {token ? (
-        <Button busy={state.busy} onClick={confirm} className="w-full">
+        <Button busy={state.busy} onClick={confirm} className="min-h-13 w-full">
           Confirm email
         </Button>
       ) : (

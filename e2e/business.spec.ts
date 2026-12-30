@@ -6,7 +6,9 @@ import {
   drawer,
   expect,
   fillEntry,
+  go,
   inspect,
+  openWorkspace,
   PASSWORD,
   row,
   save,
@@ -30,8 +32,9 @@ test('a business sends an invoice, gets paid and pays a supplier', async ({ page
   await expect(drawer(page).getByText('Enter a name')).toBeVisible();
   await drawer(page).getByLabel('Business name').fill('Studio Ines');
   await drawer(page).getByRole('button', { name: 'Add business' }).click();
-  await expect(page.getByLabel('Workspace', { exact: true })).toHaveValue(/.+/);
-  await expect(page.getByRole('link', { name: 'Purchases' })).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Studio Ines')).toBeVisible();
+  await go(page, 'Purchases');
+  await expect(page.getByRole('heading', { name: 'Purchases', level: 1 })).toBeVisible();
   await addAccount(page, { name: 'Business bank', opening: '1000' });
 
   await page.goto('/settings/business');
@@ -98,9 +101,7 @@ test('a business sends an invoice, gets paid and pays a supplier', async ({ page
   await expect(page.getByRole('heading', { name: 'Purchase B-9' })).toBeVisible();
 
   await page.goto('/');
-  await expect(
-    main(page).getByRole('paragraph').filter({ hasText: 'You owe suppliers' }),
-  ).toContainText('€33.00');
+  await expect(main(page).getByRole('link', { name: /You owe suppliers/ })).toContainText('€33.00');
   await expect(row(page, 'Acme Ltd, SI-0001').first()).toBeVisible();
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await drawer(page).getByLabel('Type').selectOption({ label: 'Money to owner' });
@@ -110,19 +111,23 @@ test('a business sends an invoice, gets paid and pays a supplier', async ({ page
   await expect(row(page, 'For me')).toContainText('Money to owner');
 
   // The personal workspace knows nothing of this.
-  await page.getByLabel('Workspace', { exact: true }).selectOption({ label: 'Personal' });
+  await openWorkspace(page, 'Personal');
   await expect(page.getByRole('heading', { name: 'Hello, Ines Duarte' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Purchases' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(drawer(page).getByLabel('Workspace')).toBeVisible();
+  await expect(drawer(page).getByRole('link', { name: 'Purchases' })).toHaveCount(0);
   await page.goto('/settings/workspace');
   await page.getByRole('button', { name: 'Delete business' }).click();
   await confirm(page, 'Delete business');
   await expect(page.getByText('Business deleted', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Workspace', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(drawer(page).getByRole('link', { name: 'Budgets' })).toBeVisible();
+  await expect(drawer(page).getByLabel('Workspace')).toHaveCount(0);
 });
 
 for (const [name, viewport, theme] of [
-  ['desktop-light', { width: 1280, height: 900 }, 'light'],
-  ['desktop-dark', { width: 1280, height: 900 }, 'dark'],
+  ['large-light', { width: 430, height: 932 }, 'light'],
+  ['large-dark', { width: 430, height: 932 }, 'dark'],
   ['phone-light', { width: 375, height: 800 }, 'light'],
   ['phone-dark', { width: 375, height: 800 }, 'dark'],
 ] as const) {
@@ -217,7 +222,7 @@ for (const [name, viewport, theme] of [
       await expect(drawer(page).getByLabel('Amount (EUR)')).toBeVisible();
       await inspect(page, `invoice-payment-${name}`);
       await page.keyboard.press('Escape');
-      if (name === 'desktop-dark') {
+      if (name === 'large-dark') {
         await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
         await expect(page.getByRole('link', { name: 'Purchases' })).toBeHidden();
         await expect(page.getByRole('button', { name: 'Record payment' })).toBeHidden();

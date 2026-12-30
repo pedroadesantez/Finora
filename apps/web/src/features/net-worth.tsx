@@ -1,8 +1,9 @@
 import { isZero } from '@finora/finance';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { BalanceChart } from '../components/charts';
-import { EmptyState, LoadError, Loading, PageHeader } from '../components/ui';
+import { BigMoney, EmptyState, GroupTitle, LoadError, Loading, PageHeader } from '../components/ui';
 import { formatMoney } from '../lib/money';
 import { netWorthQuery, useWorkspace } from '../lib/records';
 import { MissingRates } from './wealth-parts';
@@ -31,19 +32,16 @@ export function NetWorthPage() {
     rows: { label: string; amount: string; to: string }[],
   ) => (
     <section>
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        <p className="text-xl font-semibold tabular-nums">{money(total)}</p>
-      </div>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
+      <GroupTitle title={title}>
+        <p className="font-semibold tabular-nums">{money(total)}</p>
+      </GroupTitle>
+      <ul className="panel rows">
         {rows.map(({ label, amount, to }) => (
           <li key={to}>
-            <Link
-              to={to}
-              className="flex min-h-13 items-center justify-between gap-4 py-2 hover:bg-sunken"
-            >
-              <span className="underline-offset-4">{label}</span>
-              <span className="tabular-nums">{money(amount)}</span>
+            <Link to={to} className="flex min-h-14 items-center gap-3 py-2 active:opacity-60">
+              <span className="min-w-0 flex-1">{label}</span>
+              <span className="font-medium tabular-nums">{money(amount)}</span>
+              <ChevronRight size={16} aria-hidden className="-mr-1 shrink-0 text-muted" />
             </Link>
           </li>
         ))}
@@ -52,7 +50,7 @@ export function NetWorthPage() {
   );
   const empty = isZero(today.owned) && isZero(today.owed) && missingRates.length === 0;
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title="Net worth" />
       <MissingRates currencies={missingRates} />
       {empty ? (
@@ -62,14 +60,20 @@ export function NetWorthPage() {
         />
       ) : (
         <>
-          <p className="text-4xl font-semibold tracking-tight tabular-nums">{money(today.net)}</p>
-          <p className="mt-1 mb-8 text-muted">What you own minus what you owe, today</p>
-          <BalanceChart history={history} currency={currency} locale={locale} />
-          <p className="mt-3 text-sm text-muted">
+          <div className="mb-6 px-1">
+            <p>
+              <BigMoney amount={today.net} currency={currency} locale={locale} />
+            </p>
+            <p className="mt-1 text-sm text-muted">What you own minus what you owe, today</p>
+          </div>
+          <div className="panel py-5">
+            <BalanceChart history={history} currency={currency} locale={locale} />
+          </div>
+          <p className="mt-3 px-1 text-[0.8125rem] text-muted">
             At the end of each month, with the prices and exchange rates of that time. Accounts
             count from their opening date.
           </p>
-          <div className="mt-12 grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-2">
+          <div className="mt-8 space-y-7">
             {group('You own', today.owned, [
               { label: 'Money in accounts', amount: today.cash, to: '/accounts' },
               { label: 'Investments', amount: today.investments, to: '/investments' },

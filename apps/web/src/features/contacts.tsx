@@ -146,8 +146,8 @@ function ContactFields({
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           {contact ? 'Save changes' : 'Add contact'}
         </Button>
         {contact && (
@@ -227,7 +227,7 @@ export function ContactsPage() {
       c.isSupplier && { to: `/purchases?contactId=${c.id}`, label: 'Purchases' },
     ].filter((link) => link !== false);
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title="Contacts"
         action={canWrite && Boolean(query.data?.length) && <AddContact />}
@@ -244,7 +244,7 @@ export function ContactsPage() {
         />
       ) : (
         <>
-          <div className="mb-6 grid max-w-xl gap-3 sm:grid-cols-2">
+          <div className="mb-6 grid gap-3">
             <TextField
               label="Search"
               type="search"
@@ -263,11 +263,11 @@ export function ContactsPage() {
               Nobody matches.
             </p>
           ) : (
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="panel rows">
               {shown.map((contact) => (
                 <li
                   key={contact.id}
-                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3"
+                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-0 py-3"
                 >
                   <div className="min-w-0">
                     {canWrite ? (
@@ -276,7 +276,7 @@ export function ContactsPage() {
                         trigger={
                           <button
                             type="button"
-                            className="max-w-full text-left font-semibold break-words underline-offset-4 hover:underline"
+                            className="-my-2 max-w-full py-2 text-left font-medium break-words"
                           >
                             {contact.name}
                           </button>
@@ -287,7 +287,7 @@ export function ContactsPage() {
                     ) : (
                       <p className="font-semibold break-words">{contact.name}</p>
                     )}
-                    <p className="text-sm break-words text-muted">
+                    <p className="text-[0.8125rem] break-words text-muted">
                       {[
                         contact.isCustomer && 'Customer',
                         contact.isSupplier && 'Supplier',
@@ -303,7 +303,7 @@ export function ContactsPage() {
                         key={to}
                         to={to}
                         aria-label={`${label} of ${contact.name}`}
-                        className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center text-sm text-link"
                       >
                         {label}
                       </Link>

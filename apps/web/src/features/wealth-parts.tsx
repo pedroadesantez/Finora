@@ -24,11 +24,11 @@ import { cx } from '../lib/util';
 export function MissingRates({ currencies }: { currencies: string[] }) {
   if (currencies.length === 0) return null;
   return (
-    <div className="mb-8">
+    <div className="mb-6">
       <Notice>
         Amounts in {new Intl.ListFormat('en').format(currencies)} are left out of the totals,
         because no exchange rate covers them.{' '}
-        <Link to="/settings/exchange-rates" className="font-semibold underline">
+        <Link to="/settings/exchange-rates" className="text-link">
           Add a rate
         </Link>
       </Notice>
@@ -189,8 +189,8 @@ export function History<T extends { id: string }>({
   const { canWrite } = useWorkspace();
   const { act, busy } = useAct();
   return (
-    <section className="mt-10">
-      <h3 className="text-lg font-semibold">{title}</h3>
+    <section className="mt-8">
+      <h3>{title}</h3>
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -198,7 +198,7 @@ export function History<T extends { id: string }>({
       ) : query.data.length === 0 ? (
         <p className="mt-2 text-muted">{empty}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-line">
+        <ul className="mt-2 rows">
           {query.data.map((item) => {
             const text = describe(item);
             return (
@@ -214,7 +214,7 @@ export function History<T extends { id: string }>({
                         type="button"
                         aria-label={`Remove ${text.title}`}
                         disabled={busy}
-                        className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
+                        className="icon-button"
                       >
                         <Trash2 size={18} aria-hidden />
                       </button>
@@ -238,18 +238,11 @@ export function History<T extends { id: string }>({
 
 export function Figures({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="mb-8 flex flex-wrap gap-x-14 gap-y-4">
+    <dl className="mb-6 grid grid-cols-2 gap-x-4 gap-y-4 px-1">
       {items.map(({ label, value }, i) => (
-        <div key={label}>
-          <dt className="text-muted">{label}</dt>
-          <dd
-            className={cx(
-              'font-semibold tracking-tight tabular-nums',
-              i === 0 ? 'text-4xl' : 'text-2xl leading-10',
-            )}
-          >
-            {value}
-          </dd>
+        <div key={label} className={cx(i === 0 && 'col-span-2')}>
+          <dt className="text-sm text-muted">{label}</dt>
+          <dd className={cx('break-words', i === 0 ? 'figure-lg' : 'figure-md')}>{value}</dd>
         </div>
       ))}
     </dl>

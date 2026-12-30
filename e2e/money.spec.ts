@@ -7,6 +7,7 @@ import {
   drawer,
   expect,
   fillEntry,
+  go,
   inspect,
   PASSWORD,
   row,
@@ -26,7 +27,7 @@ test('accounts, spending, refunds, transfers and the overview agree', async ({ p
   await addAccount(page, { name: 'Visa', type: 'credit_card', opening: '200' });
   await expect(accountRow(page, 'Visa')).toContainText('€200.00');
 
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await go(page, 'Transactions');
   const add = page.getByRole('button', { name: 'Add transaction' });
   await add.click();
   await drawer(page).getByRole('button', { name: 'Save expense' }).click();
@@ -90,7 +91,7 @@ test('accounts, spending, refunds, transfers and the overview agree', async ({ p
   await drawer(page).getByLabel('Pending').check();
   await save(page);
 
-  await page.getByRole('link', { name: 'Home' }).click();
+  await go(page, 'Home');
   const figure = (label: string) => page.locator('dl > div').filter({ hasText: label });
   await expect(figure('Money you have today')).toContainText('€1,300.00');
   await expect(figure('Owed on cards')).toContainText('€50.00');
@@ -100,7 +101,7 @@ test('accounts, spending, refunds, transfers and the overview agree', async ({ p
   await expect(page.getByRole('link', { name: '1 pending entry' })).toBeVisible();
 
   // Editing and deleting carry through to balances.
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await go(page, 'Transactions');
   await page.getByRole('button', { name: 'Market' }).click();
   await expect(drawer(page).getByLabel('Amount')).toHaveValue('80.25');
   await fillEntry(drawer(page), { Amount: '100' });
@@ -109,14 +110,14 @@ test('accounts, spending, refunds, transfers and the overview agree', async ({ p
   await drawer(page).getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(row(page, 'Card payment')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Accounts' }).click();
+  await go(page, 'Accounts');
   await expect(accountRow(page, 'Daily')).toContainText('€1,430.25');
   await expect(accountRow(page, 'Daily')).toContainText('-€9.00 pending');
   await expect(accountRow(page, 'Visa')).toContainText('€200.00');
 
   await accountRow(page, 'Daily').getByRole('link').click();
   await page.getByLabel('Search descriptions and notes').fill('jar');
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.keyboard.press('Enter');
   await expect(page.getByText('1 transaction', { exact: false }).first()).toBeVisible();
   await expect(row(page, 'Returned jar')).toBeVisible();
   await page.goBack();
@@ -129,7 +130,7 @@ test('other currencies need a rate and show up once there is one', async ({ page
   await expect(page).toHaveURL('/accounts');
   await addAccount(page, { name: 'Euros', opening: '100' });
   await addAccount(page, { name: 'Dollars', currency: 'USD', opening: '200' });
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await go(page, 'Transactions');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await chooseKind(page, 'Transfer');
   await fillEntry(drawer(page), {
@@ -140,14 +141,14 @@ test('other currencies need a rate and show up once there is one', async ({ page
     Description: 'Exchange',
   });
   await save(page);
-  await page.getByRole('link', { name: 'Home' }).click();
+  await go(page, 'Home');
   await expect(page.getByText('Amounts in USD are not in some of these totals')).toBeVisible();
   await expect(page.getByText('€90.00')).toBeVisible();
   await page.getByRole('link', { name: 'Add a rate' }).click();
   await page.getByLabel('1 USD in EUR').fill('0.5');
   await page.getByRole('button', { name: 'Save rate' }).click();
   await expect(page.getByText('1 USD = 0.5 EUR')).toBeVisible();
-  await page.getByRole('link', { name: 'Home' }).click();
+  await go(page, 'Home');
   await expect(page.getByText('€195.75')).toBeVisible();
   await expect(page.getByText('not in some of these totals')).toHaveCount(0);
 });
@@ -185,7 +186,7 @@ test('trying again after a lost answer records one entry', async ({ page, reques
   await signIn(page, await createUser(request));
   await expect(page.getByText('Add your first account')).toBeVisible();
   await addAccount(page, { name: 'Daily', opening: '100' });
-  await page.getByRole('link', { name: 'Transactions' }).click();
+  await go(page, 'Transactions');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await fillEntry(drawer(page), { Amount: '10', Description: 'Once', Date: day() });
   // The server saves the entry, but the answer is lost; the person tries again.
@@ -203,7 +204,7 @@ test('trying again after a lost answer records one entry', async ({ page, reques
 });
 
 for (const [device, viewport] of [
-  ['desktop', { width: 1280, height: 1000 }],
+  ['large', { width: 430, height: 932 }],
   ['phone', { width: 360, height: 740 }],
 ] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {

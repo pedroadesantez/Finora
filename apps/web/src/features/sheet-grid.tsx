@@ -15,7 +15,7 @@ import { contentOf } from '../lib/engine';
 import { columnName, ordered, type Range } from '../lib/sheet';
 import { cx } from '../lib/util';
 
-const HEAD_WIDTH = 48;
+const HEAD_WIDTH = 40;
 const HEAD_HEIGHT = 26;
 const OVERSCAN = 4;
 /** What the engine says a cell holds. */
@@ -135,8 +135,7 @@ const Cells = memo(function Cells(p: CellsProps) {
       // Digits that are cut off would show another number.
       const tooWide =
         type === CELL.number &&
-        textWidth(text, `${font.b ? 700 : 400} ${size}px 'Instrument Sans Variable', sans-serif`) >
-          width - 9;
+        textWidth(text, `${font.b ? 700 : 400} ${size}px 'Geist Variable', sans-serif`) > width - 9;
       const spills =
         type === CELL.text &&
         !m &&
@@ -472,7 +471,7 @@ export function SheetGrid({
           role="columnheader"
           aria-colindex={column}
           className={cx(
-            'absolute top-0 grid place-items-center border-r border-b border-line text-sm select-none',
+            'absolute top-0 grid place-items-center border-r border-b border-line text-xs select-none',
             chosen ? 'bg-accent-soft font-semibold text-ink' : 'bg-sunken text-muted',
           )}
           style={{ left: HEAD_WIDTH + xs[column - 1]!, width, height: HEAD_HEIGHT }}
@@ -514,7 +513,7 @@ export function SheetGrid({
           <div
             role="rowheader"
             className={cx(
-              'absolute left-0 grid place-items-center border-r border-b border-line text-sm tabular-nums select-none',
+              'absolute left-0 grid place-items-center border-r border-b border-line text-xs tabular-nums select-none',
               chosen ? 'bg-accent-soft font-semibold text-ink' : 'bg-sunken text-muted',
             )}
             style={{ top: HEAD_HEIGHT + ys[row - 1]!, width: HEAD_WIDTH, height }}
@@ -562,7 +561,7 @@ export function SheetGrid({
       aria-colcount={extent.columns}
       aria-multiselectable
       aria-activedescendant={activeId}
-      className="relative h-full overflow-auto border border-line bg-sheet text-sheet-ink tabular-nums select-none outline-none focus-visible:outline-2 focus-visible:outline-accent"
+      className="relative h-full overflow-auto bg-sheet text-sheet-ink tabular-nums select-none outline-none focus-visible:outline-2 focus-visible:outline-accent"
       onScroll={(event) => {
         const { scrollTop, scrollLeft } = event.currentTarget;
         setView((v) => ({ ...v, top: scrollTop, left: scrollLeft }));

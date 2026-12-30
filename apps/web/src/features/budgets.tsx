@@ -11,6 +11,7 @@ import {
   Button,
   Drawer,
   EmptyState,
+  GroupTitle,
   LoadError,
   Loading,
   Meter,
@@ -93,8 +94,8 @@ function BudgetFields({
         error={errors.amount?.message}
         {...form.register('amount')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           Save budget
         </Button>
         {item && (
@@ -149,7 +150,7 @@ export function BudgetsPage() {
   );
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Budgets" action={data && data.items.length > 0 && add} />
       <MonthNav
         title={formatMonth(month, locale)}
@@ -172,7 +173,7 @@ export function BudgetsPage() {
               <Notice>
                 Amounts in {new Intl.ListFormat('en').format(data!.missingRates)} are left out,
                 because no exchange rate covers them.{' '}
-                <Link to="/settings/exchange-rates" className="font-semibold underline">
+                <Link to="/settings/exchange-rates" className="text-link">
                   Add a rate
                 </Link>
               </Notice>
@@ -186,23 +187,31 @@ export function BudgetsPage() {
             />
           ) : (
             <>
-              <p className="text-4xl font-semibold tracking-tight tabular-nums">
-                {status(data!.total)}
-              </p>
-              <p className="mt-1 mb-8 text-muted">
-                {money(data!.total.spent)} spent of {money(data!.total.amount)} budgeted
-              </p>
-              <ul className="space-y-6">
+              <div className="mb-6 px-1">
+                <p className={cx('figure-lg mb-3', data!.total.used > 1 && 'text-danger')}>
+                  {status(data!.total)}
+                </p>
+                <Meter
+                  value={data!.total.used}
+                  tone={tone(data!.total.used)}
+                  label="All budgets used"
+                  track="bg-line"
+                />
+                <p className="mt-2 text-sm text-muted tabular-nums">
+                  {money(data!.total.spent)} spent of {money(data!.total.amount)} budgeted
+                </p>
+              </div>
+              <ul className="panel rows">
                 {data!.items.map((item) => (
-                  <li key={item.categoryId}>
-                    <div className="mb-2 flex items-baseline justify-between gap-4">
+                  <li key={item.categoryId} className="py-4">
+                    <div className="mb-2.5 flex items-baseline justify-between gap-4">
                       {canWrite ? (
                         <Drawer
                           title="Edit budget"
                           trigger={
                             <button
                               type="button"
-                              className="truncate text-left font-medium underline-offset-4 hover:underline"
+                              className="-my-2.5 min-w-0 flex-1 truncate py-2.5 text-left font-medium"
                             >
                               {item.name}
                             </button>
@@ -217,7 +226,7 @@ export function BudgetsPage() {
                       )}
                       <span
                         className={cx(
-                          'font-medium whitespace-nowrap tabular-nums',
+                          'text-sm font-medium whitespace-nowrap tabular-nums',
                           item.used > 1 && 'text-danger',
                         )}
                       >
@@ -238,9 +247,9 @@ export function BudgetsPage() {
             </>
           )}
           {data!.unbudgeted.some((item) => !isZero(item.amount)) && (
-            <section className="mt-12">
-              <h2 className="text-xl font-semibold">Spending without a budget</h2>
-              <ul className="mt-3 divide-y divide-line border-y border-line">
+            <section className="mt-8">
+              <GroupTitle title="Spending without a budget" />
+              <ul className="panel rows">
                 {data!.unbudgeted.map(({ categoryId, name, amount }) => (
                   <li key={categoryId ?? 'none'} className="flex min-h-14 items-center gap-4">
                     <span className="min-w-0 flex-1 truncate">{name ?? 'No category'}</span>
@@ -252,7 +261,7 @@ export function BudgetsPage() {
                           <button
                             type="button"
                             aria-label={`Set budget for ${name}`}
-                            className="min-h-11 font-semibold text-accent underline-offset-4 hover:underline"
+                            className="min-h-11 text-sm text-link"
                           >
                             Set budget
                           </button>

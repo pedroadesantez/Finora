@@ -54,7 +54,7 @@ function DeleteForm({ needsCode }: { needsCode: boolean }) {
       </p>
       <p>
         Want to keep a copy? Export your{' '}
-        <Link to="/reports" className="font-semibold text-accent underline underline-offset-4">
+        <Link to="/reports" className="text-link">
           reports
         </Link>{' '}
         and spreadsheets first. You may have to keep business records for some years by law.
@@ -90,7 +90,7 @@ function DeleteForm({ needsCode }: { needsCode: boolean }) {
           </p>
         )}
       </div>
-      <Button type="submit" variant="danger" busy={isSubmitting}>
+      <Button type="submit" variant="danger" busy={isSubmitting} className="min-h-13 w-full">
         Delete my account
       </Button>
       {isSubmitting && <Notice>Erasing. A history of many years can take a minute.</Notice>}

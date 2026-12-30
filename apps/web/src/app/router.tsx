@@ -35,7 +35,7 @@ function Message({
   return (
     <main className="mx-auto max-w-md px-5 py-20">
       <title>{`${title} · Finora`}</title>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1>{title}</h1>
       <p className="mt-2 mb-6 text-muted">{text}</p>
       {action}
     </main>
@@ -165,7 +165,7 @@ export const router = createBrowserRouter([
             path: 'settings',
             lazy: page(() => import('../features/settings'), 'SettingsLayout'),
             children: [
-              { index: true, element: <Navigate to="profile" replace /> },
+              { index: true, lazy: page(() => import('../features/settings'), 'SettingsIndex') },
               { path: 'profile', lazy: page(() => import('../features/settings'), 'ProfilePage') },
               {
                 path: 'preferences',

@@ -2,12 +2,23 @@ import { isZero, lastDay, monthsEnding, nextMonth, todayIn } from '@finora/finan
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CashFlowChart, SpendingBars } from '../components/charts';
-import { LoadError, Loading, MonthNav, Notice } from '../components/ui';
+import { CashFlowChart, Sparkline, SpendingBars } from '../components/charts';
+import {
+  BigMoney,
+  GroupTitle,
+  LoadError,
+  Loading,
+  Meter,
+  MonthNav,
+  Notice,
+} from '../components/ui';
 import { formatMoney, formatMonth } from '../lib/money';
 import {
   accountsQuery,
+  budgetsQuery,
   dashboardQuery,
+  goalsQuery,
+  investmentsQuery,
   netWorthQuery,
   transactionsQuery,
   useWorkspace,
@@ -18,9 +29,7 @@ import { AddAccount } from './accounts';
 import { ComingUp } from './bills';
 import { SalesAndTax } from './business';
 import { TransactionList } from './transaction-list';
-import { AddEntry } from './transactions';
-
-const textLink = 'font-semibold text-accent underline underline-offset-4';
+import { Gain } from './wealth-parts';
 
 /** First visit: the basics that totals depend on, then the first account. */
 function Setup() {
@@ -46,23 +55,18 @@ function Setup() {
     },
   ];
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-3xl font-semibold tracking-tight break-words">
-        Hello, {user.displayName}
-      </h1>
+    <div>
+      <h1 className="break-words">Hello, {user.displayName}</h1>
       <p className="mt-2 mb-6 text-muted">
         Add your first account and its balance today. Your overview grows from there.
       </p>
       {canWrite && <AddAccount />}
-      <h2 className="mt-12 text-xl font-semibold">Check your basics</h2>
+      <h2 className="mt-8">Check your basics</h2>
       <p className="mt-1 text-muted">Totals and dates depend on these.</p>
-      <ul className="mt-4 divide-y divide-line border-y border-line">
+      <ul className="mt-4 panel rows">
         {rows.map((row) => (
           <li key={row.label}>
-            <Link
-              to={row.to}
-              className="flex min-h-14 flex-wrap items-center gap-x-4 py-2 hover:bg-sunken"
-            >
+            <Link to={row.to} className="flex min-h-14 flex-wrap items-center gap-x-4 py-2">
               <span className="w-36 font-medium">{row.label}</span>
               <span className="min-w-0 flex-1 break-words text-muted">
                 {row.value ?? 'Not set'}
@@ -76,80 +80,181 @@ function Setup() {
   );
 }
 
-function Figure({ label, value, large }: { label: ReactNode; value: string; large?: boolean }) {
+/** One row of the overview for a part of Finora that has something in it. */
+function Glance({
+  to,
+  label,
+  value,
+  detail,
+  meter,
+}: {
+  to: string;
+  label: string;
+  value: ReactNode;
+  detail: ReactNode;
+  meter?: ReactNode;
+}) {
   return (
-    <div>
-      <dt className="text-muted">{label}</dt>
-      <dd
-        className={cx(
-          'font-semibold tracking-tight break-words tabular-nums',
-          large ? 'text-4xl' : 'text-2xl',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
+    <li>
+      <Link to={to} className="block py-3.5 active:opacity-60">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="font-medium">{label}</span>
+          <span className="font-semibold tabular-nums">{value}</span>
+        </span>
+        {meter && <span className="mt-2.5 block">{meter}</span>}
+        <span className="mt-1 block truncate text-[0.8125rem] text-muted tabular-nums">
+          {detail}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Budgets, goals and investments in one look. Parts nobody uses stay away. */
+function AtAGlance({ month }: { month: string }) {
+  const { workspace, isBusiness, settings } = useWorkspace();
+  const { locale } = settings;
+  const budgets = useQuery(budgetsQuery(workspace.id, month)).data;
+  const goals = useQuery({ ...goalsQuery(workspace.id), enabled: !isBusiness }).data;
+  const investments = useQuery(investmentsQuery(workspace.id)).data;
+  const goal = goals?.filter((g) => !g.archived && !g.reached)[0];
+  const rows = [
+    budgets && budgets.items.length > 0 && (
+      <Glance
+        key="budgets"
+        to="/budgets"
+        label="Budgets"
+        value={`${Math.round(budgets.total.used * 100)}%`}
+        detail={`${formatMoney(budgets.total.spent, budgets.currency, locale)} of ${formatMoney(budgets.total.amount, budgets.currency, locale)}`}
+        meter={
+          <Meter
+            value={budgets.total.used}
+            label="Budgets used"
+            tone={
+              budgets.total.used > 1 ? 'danger' : budgets.total.used >= 0.8 ? 'warning' : 'normal'
+            }
+          />
+        }
+      />
+    ),
+    goal && (
+      <Glance
+        key="goal"
+        to="/goals"
+        label={goal.name}
+        value={`${Math.floor(goal.progress * 100)}%`}
+        detail={`${formatMoney(goal.saved, goal.currency, locale)} of ${formatMoney(goal.target, goal.currency, locale)}`}
+        meter={<Meter value={goal.progress} label={`${goal.name} saved`} />}
+      />
+    ),
+    investments && investments.items.length > 0 && (
+      <Glance
+        key="investments"
+        to="/investments"
+        label="Investments"
+        value={formatMoney(investments.total.value, investments.currency, locale)}
+        detail={
+          <>
+            <Gain amount={investments.total.unrealizedGain} currency={investments.currency} /> on
+            paper
+          </>
+        }
+      />
+    ),
+  ].filter(Boolean);
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <GroupTitle title="At a glance" />
+      <ul className="panel rows">{rows}</ul>
+    </section>
   );
 }
 
 function Overview() {
-  const { workspace, isBusiness, settings, canWrite } = useWorkspace();
+  const { workspace, isBusiness, settings } = useWorkspace();
   const { locale } = settings;
   const current = todayIn(settings.timezone).slice(0, 7);
   const [month, setMonth] = useState(current);
   const query = useQuery(dashboardQuery(workspace.id, month));
-  const worth = useQuery(netWorthQuery(workspace.id)).data?.today;
+  const netWorth = useQuery(netWorthQuery(workspace.id)).data;
+  const worth = netWorth?.today;
   const recent = useQuery(transactionsQuery(workspace.id, 'pageSize=5'));
   if (query.isPending) return <Loading label="Loading your overview" />;
   if (query.isError) return <LoadError error={query.error} retry={query.refetch} />;
   const { data } = query;
   const money = (amount: string) => formatMoney(amount, data.currency, locale);
   const quiet = data.trend.every((m) => isZero(m.income) && isZero(m.expenses));
+  const hasWorth =
+    worth &&
+    [worth.investments, worth.assets, worth.loans, worth.receivables, worth.payables].some(
+      (v) => !isZero(v),
+    );
 
   return (
-    <div className="max-w-6xl">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Overview</h1>
-        {canWrite && <AddEntry />}
+    <div className="space-y-8">
+      <h1 className="sr-only">Overview</h1>
+      <div>
+        <section
+          aria-label="Your money"
+          className="overflow-hidden rounded-3xl bg-brand px-5 pt-5 text-on-brand"
+        >
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 pb-1">
+            <div className="col-span-2">
+              <dt className="text-sm text-on-brand/75">Money you have today</dt>
+              <dd className="mt-1">
+                <BigMoney
+                  amount={data.balances.held}
+                  currency={data.currency}
+                  locale={locale}
+                  className="text-[2.5rem]"
+                />
+              </dd>
+            </div>
+            {hasWorth && (
+              <div>
+                <dt className="text-[0.8125rem] text-on-brand/75">
+                  <Link to="/net-worth" className="underline decoration-lime/60 underline-offset-4">
+                    Net worth
+                  </Link>
+                </dt>
+                <dd className="mt-0.5 font-semibold break-words tabular-nums">
+                  {money(worth.net)}
+                </dd>
+              </div>
+            )}
+            {!isZero(data.balances.owed) && (
+              <div>
+                <dt className="text-[0.8125rem] text-on-brand/75">Owed on cards</dt>
+                <dd className="mt-0.5 font-semibold break-words tabular-nums">
+                  {money(data.balances.owed)}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {hasWorth && netWorth.history.length > 2 ? (
+            <Sparkline values={netWorth.history.map((point) => Number(point.net))} />
+          ) : (
+            <div className="h-5" />
+          )}
+        </section>
+        {data.pendingCount > 0 && (
+          <p className="mt-3 px-1 text-sm text-muted">
+            Not counting{' '}
+            <Link to="/transactions?status=pending" className="text-link">
+              {data.pendingCount === 1 ? '1 pending entry' : `${data.pendingCount} pending entries`}
+            </Link>
+          </p>
+        )}
       </div>
       {data.missingRates.length > 0 && (
-        <div className="mb-8">
-          <Notice>
-            Amounts in {new Intl.ListFormat('en').format(data.missingRates)} are not in some of
-            these totals, because no exchange rate covers their dates.{' '}
-            <Link to="/settings/exchange-rates" className={textLink}>
-              Add a rate
-            </Link>
-          </Notice>
-        </div>
-      )}
-      <dl className="flex flex-wrap gap-x-16 gap-y-5">
-        <Figure large label="Money you have today" value={money(data.balances.held)} />
-        {!isZero(data.balances.owed) && (
-          <Figure large label="Owed on cards" value={money(data.balances.owed)} />
-        )}
-        {worth &&
-          [worth.investments, worth.assets, worth.loans, worth.receivables, worth.payables].some(
-            (v) => !isZero(v),
-          ) && (
-            <Figure
-              large
-              label={
-                <Link to="/net-worth" className="underline underline-offset-4 hover:text-ink">
-                  Net worth
-                </Link>
-              }
-              value={money(worth.net)}
-            />
-          )}
-      </dl>
-      {data.pendingCount > 0 && (
-        <p className="mt-3 text-muted">
-          Not counting{' '}
-          <Link to="/transactions?status=pending" className={textLink}>
-            {data.pendingCount === 1 ? '1 pending entry' : `${data.pendingCount} pending entries`}
+        <Notice>
+          Amounts in {new Intl.ListFormat('en').format(data.missingRates)} are not in some of these
+          totals, because no exchange rate covers their dates.{' '}
+          <Link to="/settings/exchange-rates" className="text-link">
+            Add a rate
           </Link>
-        </p>
+        </Notice>
       )}
 
       {isBusiness && <SalesAndTax />}
@@ -157,56 +262,66 @@ function Overview() {
 
       <section
         aria-busy={query.isPlaceholderData}
-        className={cx('mt-10 border-t border-line pt-8', query.isPlaceholderData && 'opacity-60')}
+        className={cx('transition-opacity', query.isPlaceholderData && 'opacity-60')}
       >
         <MonthNav
           title={formatMonth(data.month, locale)}
           previous={month > '1970-06' ? () => setMonth(monthsEnding(month, 2)[0]!) : undefined}
           next={month < current ? () => setMonth(nextMonth(month)) : undefined}
         />
-        <dl className="mt-5 flex flex-wrap gap-x-14 gap-y-4">
-          <Figure label="Income" value={money(data.flow.income)} />
-          <Figure label="Expenses" value={money(data.flow.expenses)} />
-          <Figure label="Net cash flow" value={money(data.flow.net)} />
-        </dl>
-        <div className="mt-10 grid grid-cols-1 gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
-            <h3 className="mb-4 text-lg font-semibold">Income and expenses, six months</h3>
-            {quiet ? (
-              <p className="text-muted">No income or expenses in these months.</p>
-            ) : (
-              <CashFlowChart trend={data.trend} currency={data.currency} locale={locale} />
-            )}
-          </div>
-          <div>
-            <h3 className="mb-4 text-lg font-semibold">Spending by category</h3>
-            {data.spending.length === 0 ? (
-              <p className="text-muted">Nothing spent this month.</p>
-            ) : (
-              <SpendingBars
-                spending={data.spending}
-                currency={data.currency}
-                locale={locale}
-                linkFor={(id) =>
-                  `/transactions?categoryId=${id ?? 'none'}&from=${data.month}-01&to=${lastDay(data.month)}`
-                }
-              />
-            )}
-          </div>
+        <div className="panel mt-3 py-5">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
+            <div className="col-span-2">
+              <dt className="text-sm text-muted">Net cash flow</dt>
+              <dd className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+                {money(data.flow.net)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Income</dt>
+              <dd className="figure-md break-words">{money(data.flow.income)}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Expenses</dt>
+              <dd className="figure-md break-words">{money(data.flow.expenses)}</dd>
+            </div>
+          </dl>
+          <h3 className="mt-7 mb-3">Income and expenses, six months</h3>
+          {quiet ? (
+            <p className="text-muted">No income or expenses in these months.</p>
+          ) : (
+            <CashFlowChart trend={data.trend} currency={data.currency} locale={locale} />
+          )}
+        </div>
+        <div className="panel mt-3 py-5">
+          <h3 className="mb-4">Spending by category</h3>
+          {data.spending.length === 0 ? (
+            <p className="text-muted">Nothing spent this month.</p>
+          ) : (
+            <SpendingBars
+              spending={data.spending}
+              currency={data.currency}
+              locale={locale}
+              linkFor={(id) =>
+                `/transactions?categoryId=${id ?? 'none'}&from=${data.month}-01&to=${lastDay(data.month)}`
+              }
+            />
+          )}
         </div>
       </section>
 
-      <section className="mt-12">
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-xl font-semibold">Latest transactions</h2>
-          <Link to="/transactions" className={textLink}>
+      <AtAGlance month={current} />
+
+      <section>
+        <GroupTitle title="Latest transactions">
+          <Link to="/transactions" className="text-link text-sm">
             See all
           </Link>
-        </div>
+        </GroupTitle>
         {recent.isError ? (
           <LoadError error={recent.error} retry={recent.refetch} />
         ) : recent.data?.data.length === 0 ? (
-          <p className="text-muted">None yet. Add one to see it here.</p>
+          <p className="px-1 text-muted">None yet. Add one to see it here.</p>
         ) : (
           recent.data && <TransactionList items={recent.data.data} />
         )}

@@ -13,6 +13,9 @@ import {
   test,
 } from './helpers';
 
+// Wide enough to see all the cells these tests use. How it looks on a phone is tested at the end.
+test.use({ viewport: { width: 1100, height: 860 } });
+
 const grid = (page: Page) => page.getByRole('grid');
 const cell = (page: Page, row: number, column: number) => page.locator(`#cell-${row}-${column}`);
 const saved = (page: Page) => expect(page.getByText('All changes saved')).toBeVisible();
@@ -124,7 +127,7 @@ test('someone calculates, formats, saves and restores a workbook', async ({ page
   await saved(page);
 
   // A named version, a change, and back again
-  await page.getByRole('button', { name: 'Versions' }).click();
+  await menu(page, 'Workbook options', 'Versions');
   await drawer(page).getByRole('button', { name: 'Save a version now' }).click();
   await drawer(page).getByRole('button', { name: 'Save version' }).click();
   await expect(drawer(page).getByText('Enter a name')).toBeVisible();
@@ -141,14 +144,14 @@ test('someone calculates, formats, saves and restores a workbook', async ({ page
   await saved(page);
   await page.reload();
   await expect(cell(page, 5, 2)).toHaveText('€251.20');
-  await page.getByRole('button', { name: 'Versions' }).click();
+  await menu(page, 'Workbook options', 'Versions');
   await drawer(page).getByRole('button', { name: 'Restore First draft' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click();
   await expect(cell(page, 5, 2)).toHaveText('€1,050.30');
 
   await page.getByRole('link', { name: 'All spreadsheets' }).click();
   await page.getByRole('link', { name: /Home budget/ }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await menu(page, 'Workbook options', 'Delete workbook');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Work with your numbers your way')).toBeVisible();
   expect(errors).toEqual([]);
@@ -345,14 +348,14 @@ test('files come in and go out, and a clash of two windows is noticed', async ({
 
   const take = async (item: string) => {
     const wait = page.waitForEvent('download');
-    await menu(page, 'Download', item);
+    await menu(page, 'Workbook options', item);
     const file = await wait;
     return { name: file.suggestedFilename(), path: await file.path() };
   };
-  const csv = await take('This sheet as CSV');
+  const csv = await take('Download this sheet as CSV');
   expect(csv.name).toBe('Bank export - Sheet1.csv');
   expect(readFileSync(csv.path, 'utf8')).toContain("'=2+2; x,-1234.5\r\n");
-  const excel = await take('Excel workbook (.xlsx)');
+  const excel = await take('Download as Excel (.xlsx)');
   const address = page.url();
 
   // Another window saves first.
@@ -382,8 +385,8 @@ test('files come in and go out, and a clash of two windows is noticed', async ({
 });
 
 for (const [name, width, height, scheme] of [
-  ['desktop-light', 1280, 860, 'light'],
-  ['desktop-dark', 1280, 860, 'dark'],
+  ['large-light', 430, 932, 'light'],
+  ['large-dark', 430, 932, 'dark'],
   ['phone-light', 390, 844, 'light'],
   ['phone-dark', 390, 844, 'dark'],
 ] as const) {
@@ -415,7 +418,7 @@ for (const [name, width, height, scheme] of [
     await expect(page.getByRole('gridcell', { name: 'Item 165', exact: true })).toBeVisible();
     await expect(cell(page, 1, 1)).toBeInViewport();
     await page.screenshot({ path: `test-results/screens/workbook-scrolled-${name}.png` });
-    await page.getByRole('button', { name: 'Versions' }).click();
+    await menu(page, 'Workbook options', 'Versions');
     await expect(drawer(page).getByText('No earlier versions yet')).toBeVisible();
     await inspect(page, `workbook-versions-${name}`);
     await page.goto('/workbooks');

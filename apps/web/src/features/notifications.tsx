@@ -113,7 +113,7 @@ export function NotificationsPage() {
   const read = (ids?: string[]) =>
     api(`${base}/notifications/read`, { method: 'POST', body: { ids } });
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader
         title="Notifications"
         action={
@@ -121,6 +121,7 @@ export function NotificationsPage() {
           query.data.unread > 0 && (
             <Button
               variant="secondary"
+              className="min-h-10 px-4 text-sm"
               busy={busy}
               onClick={() => act(() => read(), 'All marked as read')}
             >
@@ -139,7 +140,7 @@ export function NotificationsPage() {
           text={`Reminders about bills, budgets and ${isBusiness ? 'invoices' : 'goals'} appear here.`}
         />
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="panel rows">
           {query.data.items.map((item) => {
             const { text, detail, to, Icon, icon } = describe(item, settings.locale);
             return (
@@ -154,17 +155,24 @@ export function NotificationsPage() {
                         () => {},
                       );
                   }}
-                  className="flex min-h-16 items-start gap-3 py-3.5 hover:bg-sunken"
+                  className="flex min-h-18 items-center gap-3 py-3.5 active:opacity-60"
                 >
-                  <Icon size={22} aria-hidden className={cx('mt-0.5 shrink-0', icon)} />
+                  <span
+                    aria-hidden
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-sunken"
+                  >
+                    <Icon size={18} strokeWidth={1.75} className={icon} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className={cx('block break-words', !item.read && 'font-semibold')}>
                       {text}
                     </span>
-                    <span className="block text-sm text-muted">{detail}</span>
+                    <span className="block text-[0.8125rem] text-muted">{detail}</span>
                   </span>
                   {!item.read && (
-                    <span className="mt-0.5 text-sm font-semibold text-accent">New</span>
+                    <span className="size-2 shrink-0 rounded-full bg-chart-in">
+                      <span className="sr-only">New</span>
+                    </span>
                   )}
                 </Link>
               </li>

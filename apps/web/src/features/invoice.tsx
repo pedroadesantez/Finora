@@ -2,7 +2,7 @@ import { isZero, todayIn } from '@finora/finance';
 import { payInvoiceSchema, type Account, type Invoice } from '@finora/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -116,7 +116,7 @@ function PaymentFields({
           Without an account, this is not counted as {sale ? 'income' : 'an expense'}.
         </p>
       )}
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Record payment
       </Button>
     </form>
@@ -143,8 +143,8 @@ function Paper({ invoice }: { invoice: Invoice }) {
   const money = (amount: string) => formatMoney(amount, invoice.currency, locale);
   const { seller } = invoice;
   return (
-    <article className="rounded-xl border border-line bg-surface p-5 sm:p-8 print:border-0 print:p-0">
-      <div className="grid gap-6 sm:grid-cols-2 print:grid-cols-2">
+    <article className="rounded-panel bg-surface p-5 print:p-0">
+      <div className="grid gap-6 print:grid-cols-2">
         <Party title="From" party={seller} />
         <Party title="To" party={invoice.customer} />
       </div>
@@ -165,19 +165,13 @@ function Paper({ invoice }: { invoice: Invoice }) {
         <thead className="border-b border-line text-sm text-muted">
           <tr>
             <th className="py-2 pr-3 font-medium">Description</th>
-            <th className="hidden px-3 text-right font-medium sm:table-cell print:table-cell">
-              Quantity
-            </th>
-            <th className="hidden px-3 text-right font-medium sm:table-cell print:table-cell">
-              Price
-            </th>
-            <th className="hidden px-3 text-right font-medium sm:table-cell print:table-cell">
-              Tax
-            </th>
+            <th className="hidden px-3 text-right font-medium print:table-cell">Quantity</th>
+            <th className="hidden px-3 text-right font-medium print:table-cell">Price</th>
+            <th className="hidden px-3 text-right font-medium print:table-cell">Tax</th>
             <th className="pl-3 text-right font-medium">Amount</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="rows">
           {invoice.lines.map((line, i) => {
             const quantity = formatNumber(line.quantity, locale);
             const price = formatPrice(line.unitPrice, invoice.currency, locale);
@@ -186,13 +180,13 @@ function Paper({ invoice }: { invoice: Invoice }) {
               <tr key={i} className="break-inside-avoid align-top tabular-nums">
                 <td className="py-3 pr-3 [overflow-wrap:anywhere]">
                   {line.description}
-                  <span className="block text-sm text-muted sm:hidden print:hidden">
+                  <span className="block text-sm text-muted print:hidden">
                     {quantity} × {price}, {rate} tax
                   </span>
                 </td>
-                <td className="hidden p-3 text-right sm:table-cell print:table-cell">{quantity}</td>
-                <td className="hidden p-3 text-right sm:table-cell print:table-cell">{price}</td>
-                <td className="hidden p-3 text-right sm:table-cell print:table-cell">{rate}</td>
+                <td className="hidden p-3 text-right print:table-cell">{quantity}</td>
+                <td className="hidden p-3 text-right print:table-cell">{price}</td>
+                <td className="hidden p-3 text-right print:table-cell">{rate}</td>
                 <td className="py-3 pl-3 text-right whitespace-nowrap">{money(line.net)}</td>
               </tr>
             );
@@ -254,13 +248,14 @@ function Actions({ invoice }: { invoice: Invoice }) {
   const open = state === 'unpaid' || state === 'overdue';
   const changeable = draft || (direction === 'purchase' && payments.length === 0);
   return (
-    <div className="mb-6 flex flex-wrap gap-3 print:hidden">
+    <div className="mb-6 flex flex-wrap gap-2.5 *:grow print:hidden">
       {canWrite && draft && (
         <ConfirmDialog
           trigger={<Button busy={busy}>Issue invoice</Button>}
           title="Issue this invoice?"
           description="It gets its number and can no longer be changed. To correct it later, you void it and make a new one."
           action="Issue invoice"
+          tone="primary"
           onConfirm={() =>
             act(() => api(`${path}/issue`, { method: 'POST', body }), 'Invoice issued')
           }
@@ -336,22 +331,15 @@ export function InvoicePage() {
   if (query.isPending) return <Loading label="Loading invoice" />;
   if (query.isError) return <LoadError error={query.error} retry={query.refetch} />;
   const invoice = query.data;
-  const word = words[invoice.direction];
   const title =
     invoice.direction === 'sale'
       ? `Invoice ${invoice.number ?? 'draft'}`
       : `Purchase ${invoice.number ?? `from ${invoice.contactName}`}`;
   return (
-    <div className="max-w-4xl">
+    <div>
       <title>{`${title} · Finora`}</title>
-      <Link
-        to={word.path}
-        className="mb-3 inline-flex min-h-11 items-center gap-2 font-semibold text-accent print:hidden"
-      >
-        <ArrowLeft size={18} aria-hidden /> {word.title}
-      </Link>
-      <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
+      <div className="mb-5 flex min-h-11 flex-wrap items-center gap-3 px-1">
+        <h1 className="break-words">{title}</h1>
         <span className={invoice.state === 'void' ? undefined : 'print:hidden'}>
           <StateBadge state={invoice.state} />
         </span>

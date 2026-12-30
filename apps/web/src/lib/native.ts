@@ -21,9 +21,10 @@ export function printPage() {
 }
 
 /** The bars of the phone around the page take its color. */
-export function showTheme(dark: boolean) {
+export function showTheme(dark: boolean, own?: string) {
   if (!inApp()) return;
-  const canvas = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
+  const canvas =
+    own ?? getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
   // The build shortens #ffffff to #fff, which Android does not read.
   const color = canvas.replace(/^#(\w)(\w)(\w)$/, '#$1$1$2$2$3$3');
   send({ type: 'theme', color, dark });

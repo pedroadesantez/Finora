@@ -152,9 +152,9 @@ function Fields({
     );
   });
   return (
-    <form onSubmit={submit} noValidate className="space-y-8">
+    <form onSubmit={submit} noValidate className="space-y-7">
       {errors.root && <Notice kind="error">{errors.root.message}</Notice>}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="panel grid gap-5 py-5">
         <SelectField
           label={word.contact}
           placeholder={`Choose a ${word.role}`}
@@ -198,8 +198,8 @@ function Fields({
       </div>
 
       <fieldset>
-        <legend className="text-xl font-semibold">Lines</legend>
-        <p className="mt-1 text-muted">
+        <legend className="px-1 text-[1.0625rem] font-semibold tracking-[-0.01em]">Lines</legend>
+        <p className="mt-1 px-1 text-sm text-muted">
           Prices are before tax. For a discount, use a price below zero.
         </p>
         {linesError && (
@@ -207,16 +207,12 @@ function Fields({
             {linesError}
           </p>
         )}
-        <ol className="mt-4 divide-y divide-line border-y border-line">
+        <ol className="mt-3 panel rows">
           {rows.fields.map((row, i) => {
             const wrong = errors.lines?.[i];
             return (
-              <li
-                key={row.id}
-                aria-label={`Line ${i + 1}`}
-                className="grid grid-cols-3 gap-3 py-4 md:grid-cols-[minmax(0,1fr)_6rem_9rem_6rem_2.75rem]"
-              >
-                <div className="col-span-3 md:col-span-1">
+              <li key={row.id} aria-label={`Line ${i + 1}`} className="grid grid-cols-3 gap-3 py-4">
+                <div className="col-span-3">
                   <TextField
                     label="Description"
                     autoComplete="off"
@@ -252,11 +248,11 @@ function Fields({
                   aria-label={`Remove line ${i + 1}`}
                   disabled={rows.fields.length === 1}
                   onClick={() => rows.remove(i)}
-                  className="order-last col-start-3 grid size-11 place-items-center self-start justify-self-end rounded-lg text-muted hover:bg-sunken hover:text-ink disabled:opacity-40 md:order-none md:col-start-auto md:mt-7.5"
+                  className="order-last col-start-3 icon-button self-start justify-self-end"
                 >
                   <Trash2 size={18} aria-hidden />
                 </button>
-                <p className="col-span-2 self-center text-muted tabular-nums md:col-span-5">
+                <p className="col-span-2 self-center text-muted tabular-nums">
                   Before tax: {money(totals.nets[i] ?? '0')}
                 </p>
               </li>
@@ -271,10 +267,7 @@ function Fields({
         >
           <Plus size={20} aria-hidden /> Add line
         </Button>
-        <dl
-          aria-live="polite"
-          className="mt-6 ml-auto grid max-w-xs grid-cols-2 gap-y-1 tabular-nums"
-        >
+        <dl aria-live="polite" className="mt-4 panel grid grid-cols-2 gap-y-1 py-5 tabular-nums">
           <dt className="text-muted">Before tax</dt>
           <dd className="text-right">{money(totals.net)}</dd>
           <dt className="text-muted">Tax</dt>
@@ -290,8 +283,8 @@ function Fields({
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="flex flex-wrap gap-2.5 *:grow">
+        <Button type="submit" busy={busy} className="min-h-13 w-full">
           {invoice ? 'Save changes' : direction === 'sale' ? 'Save draft' : 'Add purchase'}
         </Button>
         <Link
@@ -323,7 +316,7 @@ function Editor({ direction, invoice }: { direction: InvoiceDirection; invoice?:
     <AddContact role={word.role} label={`Add ${word.role}`} variant={variant} />
   );
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={invoice ? `Edit ${word.one}` : word.add}
         action={Boolean(usable?.length) && add('secondary')}

@@ -2,10 +2,12 @@ import {
   createUser,
   emailedLink,
   expect,
+  go,
   inspect,
   newEmail,
   PASSWORD,
   signIn,
+  signOut,
   test,
 } from './helpers';
 
@@ -42,10 +44,10 @@ test('sign up, confirm, sign in, finish setup and sign out', async ({ page }) =>
   await expect(page.getByText('Changes saved', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Country')).toHaveValue('PT');
-  await page.getByRole('link', { name: 'Home' }).click();
+  await go(page, 'Home');
   await expect(page.getByText('Portugal')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
@@ -93,10 +95,14 @@ test('profile and preferences persist', async ({ page, request }) => {
   const email = await createUser(request);
   await page.goto('/settings');
   await signIn(page, email);
+  await page.getByRole('link', { name: 'Profile' }).click();
   await page.getByLabel('Name').fill('Ines D.');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('complementary').getByText('Ines D.')).toBeVisible();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('dialog').getByText('Ines D.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close menu' }).click();
 
+  await page.getByRole('link', { name: 'Back' }).click();
   await page.getByRole('link', { name: 'Preferences' }).click();
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await page.getByLabel('Theme').selectOption('dark');
@@ -129,7 +135,7 @@ test('change password and end another session', async ({ page, request, browser 
   await page.getByRole('alertdialog').getByRole('button', { name: 'End session' }).click();
   await expect(page.getByText('Session ended', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'End session' })).toHaveCount(0);
-  await other.getByRole('link', { name: 'Settings' }).click();
+  await go(other, 'Settings');
   await other.getByRole('link', { name: 'Security' }).click();
   await expect(other.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 
@@ -147,7 +153,7 @@ test('explains when the server cannot be reached', async ({ page }) => {
 });
 
 for (const [device, viewport] of [
-  ['desktop', { width: 1280, height: 800 }],
+  ['large', { width: 430, height: 932 }],
   ['phone', { width: 360, height: 740 }],
 ] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -174,7 +180,7 @@ for (const [device, viewport] of [
       await expect(page.getByRole('heading', { name: /Hello/ })).toBeVisible();
       await inspect(page, name('home'));
       if (device === 'phone') {
-        await page.getByRole('button', { name: 'Open menu' }).click();
+        await page.getByRole('button', { name: 'More' }).click();
         await inspect(page, name('menu'));
         await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -188,7 +194,7 @@ for (const [device, viewport] of [
         'security',
       ]) {
         await page.goto(`/settings/${tab}`);
-        await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         if (tab === 'security') await expect(page.getByText('This device')).toBeVisible();
         await inspect(page, name(tab));
       }

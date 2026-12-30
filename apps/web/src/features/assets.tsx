@@ -18,6 +18,7 @@ import {
   ConfirmDialog,
   Drawer,
   EmptyState,
+  GroupTitle,
   LoadError,
   Loading,
   Notice,
@@ -171,8 +172,8 @@ function AssetFields({
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           {asset ? 'Save changes' : 'Add asset'}
         </Button>
         {asset?.soldOn && (
@@ -259,7 +260,7 @@ function ValueForm({ asset, close }: { asset: Asset; close: () => void }) {
           error={errors.date?.message}
           {...form.register('date')}
         />
-        <Button type="submit" busy={busy}>
+        <Button type="submit" busy={busy} className="min-h-13 w-full">
           Save value
         </Button>
       </form>
@@ -350,7 +351,7 @@ function SaleFields({
         amount={form.register('accountAmount')}
         errors={errors}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Record sale
       </Button>
     </form>
@@ -362,14 +363,14 @@ function Row({ asset }: { asset: Asset }) {
   const { locale } = settings;
   const money = (amount: string) => formatMoney(amount, asset.currency, locale);
   return (
-    <li className="py-5">
+    <li className="panel py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p className="min-w-0 text-lg font-semibold break-words">{asset.name}</p>
-        <p className="text-lg font-semibold tabular-nums">
-          {money(asset.salePrice ?? asset.value)}
+        <p className="min-w-0 text-[1.0625rem] font-semibold tracking-[-0.01em] break-words">
+          {asset.name}
         </p>
+        <p className="figure-md">{money(asset.salePrice ?? asset.value)}</p>
       </div>
-      <div className="mt-1 flex flex-wrap justify-between gap-x-4 text-muted">
+      <div className="mt-1 space-y-0.5 text-sm text-muted">
         <p>
           {typeName(asset.type)} ·{' '}
           {asset.soldOn
@@ -383,7 +384,7 @@ function Row({ asset }: { asset: Asset }) {
         </p>
       </div>
       {canWrite && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex items-center gap-2.5 [&>button:not(.icon-button)]:grow">
           {!asset.soldOn && (
             <>
               <Drawer
@@ -417,11 +418,7 @@ function Row({ asset }: { asset: Asset }) {
           <Drawer
             title="Edit asset"
             trigger={
-              <button
-                type="button"
-                aria-label={`Edit ${asset.name}`}
-                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
-              >
+              <button type="button" aria-label={`Edit ${asset.name}`} className="icon-button">
                 <Pencil size={18} aria-hidden />
               </button>
             }
@@ -457,7 +454,7 @@ export function AssetsPage() {
     </Drawer>
   );
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Assets" action={data && data.items.length > 0 && add} />
       {query.isPending ? (
         <Loading label="Loading assets" />
@@ -481,16 +478,16 @@ export function AssetsPage() {
             ]}
           />
           {owned.length > 0 && (
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="space-y-3">
               {owned.map((item) => (
                 <Row key={item.id} asset={item} />
               ))}
             </ul>
           )}
           {sold.length > 0 && (
-            <section className="mt-10">
-              <h2 className="mb-2 text-xl font-semibold">Sold</h2>
-              <ul className="divide-y divide-line border-y border-line">
+            <section className="mt-8">
+              <GroupTitle title="Sold" />
+              <ul className="space-y-3">
                 {sold.map((item) => (
                   <Row key={item.id} asset={item} />
                 ))}

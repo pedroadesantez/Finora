@@ -16,6 +16,21 @@ export const formatMoney = (amount: string, currency: string, locale: string, si
     signDisplay: signed ? 'exceptZero' : 'negative',
   }).format(amount as Intl.StringNumericLiteral);
 
+/** The same text in two parts: up to the decimals, and the decimals. */
+export function splitMoney(amount: string, currency: string, locale: string): [string, string] {
+  const parts = cached(locale, {
+    style: 'currency',
+    currency,
+    signDisplay: 'negative',
+  }).formatToParts(amount as Intl.StringNumericLiteral);
+  const at = parts.findIndex((part) => part.type === 'decimal');
+  // Where the currency comes last, everything stays together.
+  if (at < 0 || parts[parts.length - 1]!.type !== 'fraction')
+    return [parts.map((p) => p.value).join(''), ''];
+  const text = (some: typeof parts) => some.map((part) => part.value).join('');
+  return [text(parts.slice(0, at)), text(parts.slice(at))];
+}
+
 /** Plain numbers such as units, with every decimal they have. */
 export const formatNumber = (value: string, locale: string) =>
   cached(locale, { maximumFractionDigits: 10 }).format(value as Intl.StringNumericLiteral);

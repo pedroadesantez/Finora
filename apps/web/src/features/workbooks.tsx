@@ -1,9 +1,17 @@
 import { MAX_WORKBOOK_BYTES, type Workbook } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
-import { FileUp, Plus } from 'lucide-react';
+import { ChevronRight, FileUp, Plus, Table2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, EmptyState, LoadError, Loading, Notice, PageHeader } from '../components/ui';
+import {
+  Button,
+  EmptyState,
+  LoadError,
+  Loading,
+  Notice,
+  PageHeader,
+  RowIcon,
+} from '../components/ui';
 import { api } from '../lib/api';
 import { useAct } from '../lib/forms';
 import { useWorkspace, workbooksQuery } from '../lib/records';
@@ -75,7 +83,7 @@ export function WorkbooksPage() {
     }, 'File imported');
 
   const actions = canWrite && (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex w-full flex-wrap gap-2.5 *:grow">
       <Button onClick={create} busy={busy}>
         <Plus size={20} aria-hidden /> New workbook
       </Button>
@@ -98,7 +106,7 @@ export function WorkbooksPage() {
     </div>
   );
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader title="Spreadsheets" action={Boolean(query.data?.length) && actions} />
       {problem && (
         <div className="mb-6">
@@ -117,23 +125,27 @@ export function WorkbooksPage() {
         />
       ) : (
         <>
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="panel rows">
             {query.data.map((workbook) => (
               <li key={workbook.id}>
                 <Link
                   to={`/workbooks/${workbook.id}`}
-                  className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 py-3 hover:bg-sunken"
+                  className="flex min-h-18 items-center gap-3 py-3 active:opacity-60"
                 >
-                  <span className="min-w-0 font-semibold break-words">{workbook.name}</span>
-                  <span className="text-sm text-muted">
-                    {when.format(new Date(workbook.updatedAt))}
-                    {workbook.updatedBy && ` · ${workbook.updatedBy}`}
+                  <RowIcon Icon={Table2} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{workbook.name}</span>
+                    <span className="block truncate text-[0.8125rem] text-muted">
+                      {when.format(new Date(workbook.updatedAt))}
+                      {workbook.updatedBy && ` · ${workbook.updatedBy}`}
+                    </span>
                   </span>
+                  <ChevronRight size={18} aria-hidden className="text-muted" />
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">
+          <p className="mt-3 px-1 text-[0.8125rem] text-muted">
             Imported Excel files keep values, formulas and formatting. Charts, images and macros are
             left out.
           </p>

@@ -24,8 +24,7 @@ import { formatDate, parseAmount, toInput } from '../lib/money';
 import { categoriesQuery, ratesQuery, useRefreshRecords, useWorkspace } from '../lib/records';
 import { currencyOptions } from '../lib/util';
 
-const iconButton =
-  'grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink';
+const iconButton = 'icon-button';
 
 /** Runs a change, reloads the records and says how it went. */
 function useChange() {
@@ -91,7 +90,7 @@ function CategoryForm({ category, close }: { category?: Category; close?: () => 
           {...form.register('kind')}
         />
       )}
-      <Button type="submit" busy={isSubmitting}>
+      <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         {category ? 'Save changes' : 'Add category'}
       </Button>
     </form>
@@ -169,7 +168,7 @@ export function CategoriesPage() {
   const query = useQuery(categoriesQuery(workspace.id));
   const group = (kind: Category['kind'], title: string, description?: ReactNode) => (
     <Section title={title} description={description as string}>
-      <ul className="divide-y divide-line">
+      <ul className="rows">
         {query.data
           ?.filter((c) => c.kind === kind)
           .map((c) => (
@@ -268,7 +267,7 @@ function RateForm() {
         error={errors.date?.message}
         {...form.register('date')}
       />
-      <Button type="submit" busy={isSubmitting}>
+      <Button type="submit" busy={isSubmitting} className="min-h-13 w-full">
         Save rate
       </Button>
     </form>
@@ -300,7 +299,7 @@ export function ExchangeRatesPage() {
             None yet. You need them only if you use more than one currency.
           </p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="rows">
             {query.data.map((rate) => {
               const label = `1 ${rate.fromCurrency} = ${toInput(rate.rate, settings.locale)} ${rate.toCurrency}`;
               return (

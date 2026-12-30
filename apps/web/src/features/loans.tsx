@@ -214,8 +214,8 @@ function LoanFields({
         error={errors.notes?.message}
         {...form.register('notes')}
       />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-        <Button type="submit" busy={busy}>
+      <div className="form-actions">
+        <Button type="submit" busy={busy} className="min-h-13">
           {loan ? 'Save changes' : 'Add loan'}
         </Button>
         {loan && (
@@ -391,7 +391,7 @@ function EntryFields({
         error={errors.note?.message}
         {...form.register('note')}
       />
-      <Button type="submit" busy={busy}>
+      <Button type="submit" busy={busy} className="min-h-13 w-full">
         Record
       </Button>
     </form>
@@ -437,12 +437,14 @@ function Row({ loan }: { loan: Loan }) {
   const money = (amount: string) => formatMoney(amount, loan.currency, locale);
   const done = isZero(loan.owed);
   return (
-    <li className="py-5">
+    <li className="panel py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p className="min-w-0 text-lg font-semibold break-words">{loan.name}</p>
-        <p className="text-lg font-semibold tabular-nums">{done ? 'Paid off' : money(loan.owed)}</p>
+        <p className="min-w-0 text-[1.0625rem] font-semibold tracking-[-0.01em] break-words">
+          {loan.name}
+        </p>
+        <p className="figure-md">{done ? 'Paid off' : money(loan.owed)}</p>
       </div>
-      <p className="mt-1 mb-3 text-muted">
+      <p className="mt-1 mb-4 text-sm text-muted">
         {[
           typeName(loan.type),
           loan.lender,
@@ -452,7 +454,7 @@ function Row({ loan }: { loan: Loan }) {
           .join(' · ')}
       </p>
       <Meter value={loan.repaid} label={`${loan.name} repaid`} />
-      <p className="mt-2 text-muted">
+      <p className="mt-2 text-sm text-muted">
         {Math.floor(loan.repaid * 100)}% repaid
         {!done &&
           loan.projection &&
@@ -464,7 +466,7 @@ function Row({ loan }: { loan: Loan }) {
           ' · The monthly payment does not cover the interest'}
       </p>
       {canWrite && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex items-center gap-2.5 [&>button:not(.icon-button)]:grow">
           <Drawer
             title="Record"
             trigger={
@@ -482,11 +484,7 @@ function Row({ loan }: { loan: Loan }) {
           <Drawer
             title="Loan"
             trigger={
-              <button
-                type="button"
-                aria-label={`Edit ${loan.name}`}
-                className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"
-              >
+              <button type="button" aria-label={`Edit ${loan.name}`} className="icon-button">
                 <Pencil size={18} aria-hidden />
               </button>
             }
@@ -518,7 +516,7 @@ export function LoansPage() {
     </Drawer>
   );
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Loans" action={data && data.items.length > 0 && add} />
       {query.isPending ? (
         <Loading label="Loading loans" />
@@ -541,7 +539,7 @@ export function LoansPage() {
               },
             ]}
           />
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="space-y-3">
             {data!.items.map((item) => (
               <Row key={item.id} loan={item} />
             ))}

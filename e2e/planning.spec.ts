@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test';
 import {
-  addAccount,
   accountRow,
+  addAccount,
   createUser,
   day,
   drawer,
   expect,
   fillEntry,
+  go,
   inspect,
   PASSWORD,
   row,
@@ -16,8 +17,7 @@ import {
 } from './helpers';
 
 const item = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
-const nav = (page: Page, name: string) =>
-  page.getByRole('navigation').getByRole('link', { name }).click();
+const nav = (page: Page, name: string) => go(page, name);
 
 async function start(page: Page, email: string) {
   await page.goto('/accounts');
@@ -137,7 +137,7 @@ test('savings goals grow, shrink and finish', async ({ page, request }) => {
 });
 
 for (const [device, viewport] of [
-  ['desktop', { width: 1280, height: 1000 }],
+  ['large', { width: 430, height: 932 }],
   ['phone', { width: 360, height: 740 }],
 ] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -258,17 +258,23 @@ for (const [device, viewport] of [
         await look(path);
       }
       await page.goto('/calendar');
-      await expect(
-        page.getByRole('link', { name: /Rent/ }).filter({ visible: true }),
-      ).toBeVisible();
+      await expect(page.getByRole('link', { name: /Rent/ })).toBeVisible();
       await look('calendar');
+      // A day shows only what happens on it.
+      const total = await page.getByRole('main').getByRole('heading', { level: 3 }).count();
+      const days = page.getByRole('main').getByRole('button', { name: /items?$/, disabled: false });
+      await expect(days).toHaveCount(total);
+      await days.first().click();
+      await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveCount(1);
+      await page.getByRole('button', { name: 'Show the whole month' }).click();
+      await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveCount(total);
       await page.goto('/bills');
       await page.getByRole('button', { name: 'Pay Rent' }).click();
       await expect(drawer(page).getByLabel('Paid from')).toHaveValue(accountId);
       await look('pay-form');
       if (device === 'phone') {
         await page.goto('/');
-        await page.getByRole('button', { name: /menu/i }).click();
+        await page.getByRole('button', { name: 'More' }).click();
         await expect(drawer(page).getByRole('link', { name: 'Calendar' })).toBeVisible();
         await look('menu');
       }

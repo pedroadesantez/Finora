@@ -7,16 +7,18 @@ import {
   ChevronRight,
   Info,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { AlertDialog, Dialog } from 'radix-ui';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { splitMoney } from '../lib/money';
 import { cx } from '../lib/util';
 
 const buttonStyles = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-strong',
-  secondary: 'border border-control text-ink hover:bg-sunken',
-  danger: 'bg-danger text-on-danger hover:opacity-90',
-  quiet: 'text-accent underline-offset-4 hover:underline',
+  primary: 'bg-accent text-on-accent',
+  secondary: 'bg-sunken text-ink',
+  danger: 'bg-danger text-on-danger',
+  quiet: 'text-accent',
 };
 type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof buttonStyles;
@@ -24,8 +26,8 @@ type ButtonProps = ComponentProps<'button'> & {
 };
 export const buttonClass = (variant: keyof typeof buttonStyles = 'primary') =>
   cx(
-    'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors',
-    'disabled:cursor-not-allowed disabled:opacity-55',
+    'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[0.9375rem] font-semibold whitespace-nowrap',
+    'transition duration-150 active:scale-97 disabled:cursor-not-allowed disabled:opacity-50',
     buttonStyles[variant],
   );
 
@@ -56,8 +58,9 @@ interface FieldProps {
 }
 const controlClass = (error?: string) =>
   cx(
-    'block min-h-11 w-full rounded-lg border bg-surface px-3 text-base text-ink placeholder:text-muted',
-    error ? 'border-danger' : 'border-control',
+    'block min-h-13 w-full rounded-control border bg-field px-4 text-base text-ink transition-colors placeholder:text-muted',
+    'focus:border-accent focus:bg-surface focus:outline-none',
+    error ? 'border-danger' : 'border-control/40',
   );
 
 function Field({
@@ -69,12 +72,12 @@ function Field({
 }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block font-medium">
+      <label htmlFor={id} className="block text-sm font-medium text-muted">
         {label}
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-note`} className="text-sm text-muted">
+        <p id={`${id}-note`} className="text-[0.8125rem] text-muted">
           {hint}
         </p>
       )}
@@ -97,14 +100,20 @@ export function TextField({
   hint,
   error,
   className,
+  prominent,
   ...props
-}: FieldProps & ComponentProps<'input'>) {
+}: FieldProps & ComponentProps<'input'> & { prominent?: boolean }) {
   const id = useId();
   return (
     <Field id={id} label={label} hint={hint} error={error}>
       <input
         {...describe(id, { hint, error })}
-        className={cx(controlClass(error), className)}
+        className={cx(
+          controlClass(error),
+          // The amount is what the form is about.
+          prominent && 'min-h-18 text-3xl font-semibold tracking-[-0.03em] tabular-nums',
+          className,
+        )}
         {...props}
       />
     </Field>
@@ -133,7 +142,7 @@ export function PasswordField({
           type="button"
           onClick={() => setVisible(!visible)}
           aria-label={visible ? 'Hide password' : 'Show password'}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-muted hover:text-ink"
+          className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-control text-muted"
         >
           <Icon size={20} aria-hidden />
         </button>
@@ -157,7 +166,11 @@ export function SelectField({
   const id = useId();
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <select {...describe(id, { hint, error })} className={controlClass(error)} {...props}>
+      <select
+        {...describe(id, { hint, error })}
+        className={cx(controlClass(error), 'pr-10 text-ellipsis')}
+        {...props}
+      >
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -172,7 +185,7 @@ export function SelectField({
 const notices = {
   error: { Icon: CircleAlert, style: 'bg-danger-soft', icon: 'text-danger' },
   success: { Icon: CircleCheck, style: 'bg-accent-soft', icon: 'text-accent' },
-  info: { Icon: Info, style: 'bg-sunken', icon: 'text-muted' },
+  info: { Icon: Info, style: 'bg-sunken', icon: 'text-ink' },
 };
 export function Notice({
   kind = 'info',
@@ -185,7 +198,7 @@ export function Notice({
   return (
     <div
       role={kind === 'error' ? 'alert' : 'status'}
-      className={cx('flex gap-3 rounded-lg p-3', style)}
+      className={cx('flex gap-3 rounded-control p-3.5', style)}
     >
       <Icon size={20} aria-hidden className={cx('mt-0.5 shrink-0', icon)} />
       <div className="min-w-0">{children}</div>
@@ -193,59 +206,80 @@ export function Notice({
   );
 }
 
-/** A titled part of a page: description on the left, content on the right. */
+/** A titled part of a page. */
 export function Section({
   title,
   description,
   children,
 }: {
-  title: string;
+  /** Left out when the page already says it. */
+  title?: string;
   description?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-x-12 gap-y-5 border-t border-line py-8 first-of-type:border-0 first-of-type:pt-0 lg:grid-cols-[16rem_minmax(0,32rem)]">
-      <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {description && <p className="mt-1 text-muted">{description}</p>}
-      </div>
-      <div>{children}</div>
+    <section className="mb-8">
+      {(title || description) && (
+        <div className="mb-3 px-1">
+          {title && <h2>{title}</h2>}
+          {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
+        </div>
+      )}
+      <div className="panel py-4">{children}</div>
     </section>
   );
 }
+
+/** Everything that opens over a page rises from the bottom, where the thumb is. */
+export const overlayClass =
+  'fixed inset-0 bg-[#06100d]/60 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in';
+export const sheetClass =
+  'fixed inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-[1.75rem] bg-surface outline-none data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in';
 
 export function ConfirmDialog({
   trigger,
   title,
   description,
   action,
+  tone = 'danger',
   onConfirm,
+  open,
+  onOpenChange,
 }: {
-  trigger: ReactNode;
+  trigger?: ReactNode;
   title: string;
   description: string;
   action: string;
+  /** Red is for what removes something. */
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
+  /** For a dialog opened from a menu, without a trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <AlertDialog.Root>
-      <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-1/2 rounded-xl border border-line bg-surface p-6 shadow-xl">
-          <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
+        <AlertDialog.Overlay className={cx(overlayClass, 'z-40')} />
+        <AlertDialog.Content className={cx(sheetClass, 'z-50 p-5 pb-6')}>
+          <AlertDialog.Title className="text-xl font-semibold tracking-[-0.02em] break-words">
+            {title}
+          </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-muted">
             {description}
           </AlertDialog.Description>
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <AlertDialog.Cancel asChild>
-              <Button variant="secondary">Cancel</Button>
-            </AlertDialog.Cancel>
+          <div className="mt-6 grid gap-2.5">
             <AlertDialog.Action asChild>
-              <Button variant="danger" onClick={onConfirm}>
+              <Button variant={tone} onClick={onConfirm} className="min-h-13">
                 {action}
               </Button>
             </AlertDialog.Action>
+            <AlertDialog.Cancel asChild>
+              <Button variant="secondary" className="min-h-13">
+                Cancel
+              </Button>
+            </AlertDialog.Cancel>
           </div>
         </AlertDialog.Content>
       </AlertDialog.Portal>
@@ -255,60 +289,83 @@ export function ConfirmDialog({
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" className="grid place-items-center p-10 text-muted">
-      {label}…
+    <div role="status" className="py-2">
+      <span className="sr-only">{label}…</span>
+      <div aria-hidden className="panel animate-glow space-y-5 py-5">
+        {['w-2/5', 'w-3/5', 'w-1/2'].map((width) => (
+          <div key={width} className="flex items-center gap-3">
+            <div className="size-10 rounded-full bg-sunken" />
+            <div className="flex-1 space-y-2">
+              <div className={cx('h-3 rounded-full bg-sunken', width)} />
+              <div className="h-2.5 w-1/4 rounded-full bg-sunken" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 export function Logo() {
   return (
-    <span className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+    <span className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em]">
       <img src="/favicon.svg" alt="" className="size-8" />
       Finora
     </span>
   );
 }
 
-/** A form or details beside the page. Its content is created again each time it opens. */
+/** A form or details over the page. Its content is created again each time it opens. */
 export function Drawer({
   trigger,
   title,
   onClose,
+  open: controlled,
+  onOpenChange,
   children,
 }: {
-  trigger: ReactNode;
+  trigger?: ReactNode;
   title: string;
   onClose?: () => void;
+  /** For a sheet opened from a menu, without a trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
   const change = (value: boolean) => {
-    setOpen(value);
+    setOwn(value);
+    onOpenChange?.(value);
     if (!value) onClose?.();
   };
   return (
-    <Dialog.Root open={open} onOpenChange={change}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+    <Dialog.Root open={controlled ?? own} onOpenChange={change}>
+      {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/50" />
+        <Dialog.Overlay className={cx(overlayClass, 'z-30')} />
         <Dialog.Content
           aria-describedby={undefined}
-          // A stray click outside must not throw away a half-filled form.
+          // A stray tap outside must not throw away a half-filled form.
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
-          className="fixed inset-y-0 right-0 z-30 w-full max-w-lg overflow-y-auto bg-canvas p-5 shadow-xl sm:p-8"
+          // Opening the keyboard at once would hide half of the form.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className={cx(sheetClass, 'z-30 flex max-h-[94dvh] flex-col')}
         >
-          <div className="mb-6 flex items-center justify-between gap-4">
-            <Dialog.Title className="text-2xl font-semibold tracking-tight">{title}</Dialog.Title>
-            <Dialog.Close
-              aria-label="Close"
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:text-ink"
-            >
-              <X aria-hidden />
+          <div className="flex shrink-0 items-center justify-between gap-4 pt-3 pr-3 pb-2 pl-5">
+            <Dialog.Title className="text-xl font-semibold tracking-[-0.02em]">
+              {title}
+            </Dialog.Title>
+            <Dialog.Close aria-label="Close" className="icon-button bg-sunken text-ink">
+              <X size={20} aria-hidden />
             </Dialog.Close>
           </div>
-          {children(() => change(false))}
+          <div className="scroll-pb-24 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">
+            {children(() => change(false))}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -326,7 +383,7 @@ export function TextAreaField({
     <Field id={id} label={label} hint={hint} error={error}>
       <textarea
         {...describe(id, { hint, error })}
-        className={cx(controlClass(error), 'py-2')}
+        className={cx(controlClass(error), 'py-3')}
         rows={3}
         {...props}
       />
@@ -344,9 +401,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="max-w-lg py-8">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <p className="mt-1 mb-5 text-muted">{text}</p>
+    <div className="panel px-6 py-10 text-center">
+      <h2 className="text-lg">{title}</h2>
+      <p className="mx-auto mt-1.5 mb-6 max-w-xs text-muted">{text}</p>
       {action}
     </div>
   );
@@ -365,9 +422,9 @@ export function LoadError({ error, retry }: { error: Error; retry: () => unknown
 
 export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 [&>button]:gap-1.5 [&>button]:px-4 [&>button]:text-sm">
       <title>{`${title} · Finora`}</title>
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1>{title}</h1>
       {action}
     </div>
   );
@@ -384,14 +441,11 @@ export function MonthNav({
   previous?: () => void;
   next?: () => void;
 }) {
-  const arrow =
-    'grid size-11 place-items-center rounded-lg border border-control hover:bg-sunken disabled:opacity-40';
+  const arrow = 'icon-button bg-surface text-ink';
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 aria-live="polite" className="text-xl font-semibold">
-        {title}
-      </h2>
-      <div className="flex gap-2">
+    <div className="flex items-center justify-between gap-3 pl-1">
+      <h2 aria-live="polite">{title}</h2>
+      <div className="flex gap-1.5">
         <button
           type="button"
           aria-label="Previous month"
@@ -415,16 +469,19 @@ export function MonthNav({
   );
 }
 
-const meterFill = { normal: 'bg-accent', warning: 'bg-chart-out', danger: 'bg-danger' };
+const meterFill = { normal: 'bg-chart-in', warning: 'bg-chart-out', danger: 'bg-danger' };
 /** How much of a whole is used. The text beside it always says the same in words. */
 export function Meter({
   value,
   label,
   tone = 'normal',
+  track = 'bg-sunken',
 }: {
   value: number;
   label: string;
   tone?: keyof typeof meterFill;
+  /** The part not used, in a colour that shows on the ground below. */
+  track?: string;
 }) {
   const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
@@ -434,10 +491,13 @@ export function Meter({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className="h-2.5 overflow-hidden rounded-full bg-line"
+      className={cx('h-1.5 overflow-hidden rounded-full', track)}
     >
       <div
-        className={cx('h-full rounded-full', meterFill[tone])}
+        className={cx(
+          'h-full origin-left animate-grow-x rounded-full transition-[width] duration-500',
+          meterFill[tone],
+        )}
         style={{ width: `${percent}%` }}
       />
     </div>
@@ -468,3 +528,57 @@ export function Pager({
     </nav>
   );
 }
+
+/** The figure a page is about. Its decimals step back, because the whole part is what people read. */
+export function BigMoney({
+  amount,
+  currency,
+  locale,
+  className,
+}: {
+  amount: string;
+  currency: string;
+  locale: string;
+  className?: string;
+}) {
+  const [whole, fraction] = splitMoney(amount, currency, locale);
+  return (
+    <span className={cx('figure-lg break-words', className)}>
+      {whole}
+      {fraction && <span className="text-[0.65em] opacity-75">{fraction}</span>}
+    </span>
+  );
+}
+
+/** Small round mark at the start of a row, for what the row is at a glance. */
+export function RowIcon({ Icon, tone }: { Icon: LucideIcon; tone?: 'in' }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        'grid size-10 shrink-0 place-items-center rounded-full',
+        tone === 'in' ? 'bg-accent-soft text-ink' : 'bg-sunken text-muted',
+      )}
+    >
+      <Icon size={18} strokeWidth={1.75} />
+    </span>
+  );
+}
+
+/** Title of a group of rows, with an optional link or figure at its end. */
+export function GroupTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-2.5 flex items-baseline justify-between gap-3 px-1">
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+/** Views of one page beside each other. They scroll sideways when there are many. */
+export const tabClass = (active: boolean) =>
+  cx(
+    'grid min-h-10 shrink-0 place-items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors',
+    active ? 'bg-accent text-on-accent' : 'bg-surface text-muted',
+  );
+export const tabsClass = '-mx-4 flex gap-2 overflow-x-auto px-4 py-1 no-scrollbar';

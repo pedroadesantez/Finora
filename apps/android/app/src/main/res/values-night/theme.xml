@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="canvas">#101616</color>
-    <color name="ink">#E8EEED</color>
-    <color name="accent">#66C7C4</color>
+    <color name="canvas">#0C1614</color>
+    <color name="ink">#F5F6F2</color>
+    <color name="accent">#C5F277</color>
     <style name="Finora" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:colorAccent">@color/accent</item>

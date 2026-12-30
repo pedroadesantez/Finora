@@ -30,7 +30,7 @@ test('inside the Android app, files, printing, colors and Back go through it', a
     );
   const back = () =>
     page.evaluate(() => (window as unknown as { finoraBack: () => string }).finoraBack());
-  expect((await sent('theme')).at(-1)).toEqual({ type: 'theme', color: '#ffffff', dark: false });
+  expect((await sent('theme')).at(-1)).toEqual({ type: 'theme', color: '#f5f6f2', dark: false });
 
   expect(await back()).toBe('back');
   await page.getByRole('button', { name: 'Add account' }).click();
@@ -49,7 +49,7 @@ test('inside the Android app, files, printing, colors and Back go through it', a
   const [file] = await sent('save');
   expect(file).toMatchObject({ mime: 'text/csv', name: expect.stringMatching(/\.csv$/) });
   expect(Buffer.from(file!.data!, 'base64').toString('utf8')).toContain('Income');
-  await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+  await page.getByRole('button', { name: 'Print or PDF' }).click();
   expect(await sent('print')).toHaveLength(1);
   expect(await sent('browser print')).toHaveLength(0);
 

@@ -1,6 +1,16 @@
+import { addDays, todayIn } from '@finora/finance';
 import type { Transaction } from '@finora/shared';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  ChartLine,
+  Undo2,
+  type LucideIcon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Drawer } from '../components/ui';
+import { Drawer, RowIcon } from '../components/ui';
 import { formatDate, formatMoney } from '../lib/money';
 import { useWorkspace } from '../lib/records';
 import { cx } from '../lib/util';
@@ -22,68 +32,97 @@ const category = (t: Transaction) =>
         ? `Transfer ${t.amount.startsWith('-') ? 'to' : 'from'} ${t.counterpartName}`
         : `${t.categoryName ?? 'No category'}${t.kind === 'refund' ? ' · Refund' : ''}`;
 
-export function TransactionList({ items }: { items: Transaction[] }) {
+const icons: Record<Transaction['kind'], LucideIcon> = {
+  expense: ArrowUpRight,
+  income: ArrowDownLeft,
+  refund: Undo2,
+  transfer: ArrowLeftRight,
+  capital: ChartLine,
+  contribution: ArrowDownLeft,
+  withdrawal: ArrowUpRight,
+};
+
+function Row({ t }: { t: Transaction }) {
   const { settings, canWrite } = useWorkspace();
+  const rowClass = 'flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60';
+  const content: ReactNode = (
+    <>
+      <RowIcon Icon={icons[t.kind]} tone={t.kind === 'income' ? 'in' : undefined} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{t.description}</span>
+        <span className="block truncate text-[0.8125rem] text-muted">
+          {category(t)} · {t.accountName}
+        </span>
+      </span>
+      <span className="text-right font-medium whitespace-nowrap tabular-nums">
+        <span
+          className={cx(
+            t.status === 'pending'
+              ? 'text-muted'
+              : t.kind === 'income'
+                ? 'text-positive'
+                : undefined,
+          )}
+        >
+          {formatMoney(t.amount, t.currency, settings.locale, true)}
+        </span>
+        {t.status === 'pending' && (
+          <span className="block text-[0.8125rem] font-normal text-muted">Pending</span>
+        )}
+      </span>
+    </>
+  );
+  if (t.source)
+    return (
+      <Link to={sources[t.source.type].to(t.source.id)} className={rowClass}>
+        {content}
+      </Link>
+    );
+  if (!canWrite || t.accountArchived) return <div className={rowClass}>{content}</div>;
   return (
-    <table className="w-full table-fixed border-y border-line text-left">
-      <caption className="sr-only">Transactions</caption>
-      <thead className="hidden text-sm text-muted md:table-header-group">
-        <tr className="border-b border-line">
-          <th className="w-32 py-2.5 font-medium">Date</th>
-          <th className="font-medium">Description</th>
-          <th className="w-[24%] font-medium">Category</th>
-          <th className="w-[18%] font-medium">Account</th>
-          <th className="w-40 text-right font-medium">Amount</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-line">
-        {items.map((t) => (
-          <tr key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-3 md:table-row">
-            <td className="order-3 text-sm text-muted md:py-3 md:text-base">
-              {formatDate(t.date, settings.locale)}
-              <span className="md:hidden"> · {t.accountName}</span>
-            </td>
-            <td className="order-1 min-w-0 pr-3">
-              {t.source ? (
-                <Link
-                  to={sources[t.source.type].to(t.source.id)}
-                  className="block truncate font-medium underline-offset-4 hover:underline"
-                >
-                  {t.description}
-                </Link>
-              ) : canWrite && !t.accountArchived ? (
-                <Drawer
-                  title={`Edit ${kindLabels[t.kind].toLowerCase()}`}
-                  trigger={
-                    <button
-                      type="button"
-                      className="max-w-full truncate text-left font-medium underline-offset-4 hover:underline"
-                    >
-                      {t.description}
-                    </button>
-                  }
-                >
-                  {(close) => <EntryForm entry={t} close={close} />}
-                </Drawer>
-              ) : (
-                <span className="block truncate font-medium">{t.description}</span>
-              )}
-            </td>
-            <td className="order-5 col-span-2 truncate pr-3 text-sm text-muted md:text-base">
-              {category(t)}
-            </td>
-            <td className="hidden truncate pr-3 text-muted md:table-cell">{t.accountName}</td>
-            <td className="order-2 text-right font-medium whitespace-nowrap tabular-nums">
-              <span className={cx(t.status === 'pending' && 'text-muted')}>
-                {formatMoney(t.amount, t.currency, settings.locale, true)}
-              </span>
-              {t.status === 'pending' && (
-                <span className="block text-sm font-normal text-muted">Pending</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Drawer
+      title={`Edit ${kindLabels[t.kind].toLowerCase()}`}
+      trigger={
+        <button type="button" className={rowClass}>
+          {content}
+        </button>
+      }
+    >
+      {(close) => <EntryForm entry={t} close={close} />}
+    </Drawer>
+  );
+}
+
+/** Entries under the day they happened. They arrive sorted by date. */
+export function TransactionList({ items }: { items: Transaction[] }) {
+  const { settings } = useWorkspace();
+  const today = todayIn(settings.timezone);
+  const days: { date: string; items: Transaction[] }[] = [];
+  for (const item of items) {
+    const last = days.at(-1);
+    if (last?.date === item.date) last.items.push(item);
+    else days.push({ date: item.date, items: [item] });
+  }
+  return (
+    <div className="space-y-5">
+      {days.map((day) => (
+        <section key={day.date} aria-label={formatDate(day.date, settings.locale)}>
+          <h3 className="mb-2 px-1 text-[0.8125rem] font-medium text-muted">
+            {day.date === today
+              ? 'Today'
+              : day.date === addDays(today, -1)
+                ? 'Yesterday'
+                : formatDate(day.date, settings.locale)}
+          </h3>
+          <ul className="panel rows">
+            {day.items.map((t) => (
+              <li key={t.id}>
+                <Row t={t} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
