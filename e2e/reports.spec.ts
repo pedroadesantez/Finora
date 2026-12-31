@@ -168,3 +168,27 @@ for (const [name, width, height, scheme] of [
     await page.pdf({ path: 'test-results/screens/report.pdf', format: 'A4' });
   });
 }
+
+test('the row of reports follows, and shillings have no cents', async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const email = await createUser(request, { baseCurrency: 'KES' });
+  await page.goto('/accounts');
+  await signIn(page, email);
+  await expect(page.getByRole('button', { name: 'Add account' })).toBeVisible();
+  await addAccount(page, { name: 'Main', opening: '1000' });
+  await page.goto('/reports/income');
+  const row = page.getByRole('navigation', { name: 'Reports' });
+  for (const name of ['Net worth', 'Tax figures', 'Cash flow', 'Net worth']) {
+    await row.getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(row.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(row.getByRole('link', { name: 'Tax figures' })).toBeInViewport();
+  await expect(page.getByText(/KES\s1,000/).first()).toBeVisible();
+  await inspect(page, 'reports-shillings');
+  await expect(page.locator('main')).not.toContainText(/\d\.00/);
+  await page.goto('/');
+  await expect(page.getByText(/KES\s1,000/).first()).toBeVisible();
+  await inspect(page, 'home-shillings');
+  await expect(page.locator('main')).not.toContainText(/\d\.00/);
+});

@@ -2,7 +2,7 @@ import { todayIn } from '@finora/finance';
 import { MAX_REPORT_YEARS, REPORT_KINDS, type Report, type ReportKind } from '@finora/shared';
 import { useQuery } from '@tanstack/react-query';
 import { FileDown, FileSpreadsheet, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
 import { BalanceChart, CashFlowChart } from '../components/charts';
 import { Select } from '../components/select';
@@ -280,13 +280,25 @@ export function ReportPage() {
     ...reportQuery(workspace.id, known ?? 'income', from, to),
     enabled: known !== undefined,
   });
+  // The report on screen comes to the middle of the row, so its neighbours show that there are more.
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = tabs.current;
+    const tab = row?.querySelector('[aria-current=page]');
+    if (!row || !tab) return;
+    const [a, b] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
+    row.scrollBy({
+      left: b.left + b.width / 2 - (a.left + a.width / 2),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [known]);
   if (!known) return <Navigate to="/reports/income" replace />;
   const title = titles[known];
   return (
     <div>
       <PageHeader title={title} />
       <div className="mb-6 space-y-3 print:hidden">
-        <nav aria-label="Reports" className={tabsClass}>
+        <nav ref={tabs} aria-label="Reports" className={tabsClass}>
           {REPORT_KINDS.map((k) => (
             <NavLink
               key={k}

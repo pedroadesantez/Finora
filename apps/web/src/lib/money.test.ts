@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatMoney, formatMonth, parseAmount, toInput } from './money';
+import {
+  amountExample,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatPrice,
+  parseAmount,
+  splitMoney,
+  toInput,
+} from './money';
 
 describe('parseAmount', () => {
   it.each([
@@ -35,6 +44,19 @@ describe('formatting', () => {
     expect(formatMoney('9007199254740993.01', 'USD', 'en-US')).toBe('$9,007,199,254,740,993.01');
     expect(formatMoney('150', 'JPY', 'en-US')).toBe('¥150');
     expect(formatMoney('5', 'USD', 'en-US', true)).toBe('+$5.00');
+  });
+  it('leaves out the cents of shillings unless there are any', () => {
+    const text = (amount: string) => formatMoney(amount, 'KES', 'en-GB').replace(/\s/g, ' ');
+    expect(text('1000.0000')).toBe('KES 1,000');
+    expect(text('-0.00')).toBe('KES 0');
+    expect(text('99.50')).toBe('KES 99.50');
+    expect(formatPrice('50', 'KES', 'en-GB')).toMatch(/50$/);
+    expect(splitMoney('1000', 'KES', 'en-GB')[1]).toBe('');
+    expect(splitMoney('99.5', 'KES', 'en-GB')[1]).toBe('.50');
+    expect(amountExample('KES', 'en-GB')).toBe('1,234');
+    expect(amountExample('EUR', 'en-GB')).toBe('1,234.00');
+    expect(toInput('500.00', 'en-GB')).toBe('500');
+    expect(toInput('500.50', 'de-DE')).toBe('500,50');
   });
   it('does not shift calendar days', () => {
     expect(formatDate('2026-01-01', 'en-US')).toBe('Jan 1, 2026');

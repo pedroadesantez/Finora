@@ -87,7 +87,7 @@ test('a business sends an invoice, gets paid and pays a supplier', async ({ page
   await expect(drawer(page)).toHaveCount(0);
   await expect(main(page).getByText('Left to pay')).toBeVisible();
   await page.getByRole('button', { name: 'Record payment' }).click();
-  await expect(drawer(page).getByLabel('Amount (EUR)')).toHaveValue('200.00');
+  await expect(drawer(page).getByLabel('Amount (EUR)')).toHaveValue('200');
   await drawer(page).getByRole('button', { name: 'Record payment' }).click();
   await expect(drawer(page)).toHaveCount(0);
   await expect(main(page).getByText('Paid', { exact: true }).first()).toBeVisible();

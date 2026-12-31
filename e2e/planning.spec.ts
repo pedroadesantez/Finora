@@ -50,7 +50,7 @@ test('a bill waits for confirmation, then becomes an expense', async ({ page, re
 
   await nav(page, 'Home');
   await page.getByRole('button', { name: 'Pay Electricity' }).click();
-  await expect(drawer(page).getByLabel('Amount paid')).toHaveValue('60.00');
+  await expect(drawer(page).getByLabel('Amount paid')).toHaveValue('60');
   await fillEntry(drawer(page), { 'Amount paid': '63.40' });
   await drawer(page).getByRole('button', { name: 'Record payment' }).click();
   await expect(drawer(page)).toHaveCount(0);

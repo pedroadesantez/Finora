@@ -8,23 +8,32 @@ function cached(locale: string, options: Intl.NumberFormatOptions) {
   return format;
 }
 
+/**
+ * Currencies whose cents nobody uses: whole amounts are written without ".00". Cents that are there
+ * still show, so that no money is hidden.
+ */
+const withoutCents = new Set(['KES']);
+const money = (currency: string): Intl.NumberFormatOptions => ({
+  style: 'currency',
+  currency,
+  trailingZeroDisplay: withoutCents.has(currency) ? 'stripIfInteger' : 'auto',
+});
+
 /** Formats decimal text without turning it into a floating point number. */
 export const formatMoney = (amount: string, currency: string, locale: string, signed = false) =>
   cached(locale, {
-    style: 'currency',
-    currency,
+    ...money(currency),
     signDisplay: signed ? 'exceptZero' : 'negative',
   }).format(amount as Intl.StringNumericLiteral);
 
 /** The same text in two parts: up to the decimals, and the decimals. */
 export function splitMoney(amount: string, currency: string, locale: string): [string, string] {
   const parts = cached(locale, {
-    style: 'currency',
-    currency,
+    ...money(currency),
     signDisplay: 'negative',
   }).formatToParts(amount as Intl.StringNumericLiteral);
   const at = parts.findIndex((part) => part.type === 'decimal');
-  // Where the currency comes last, everything stays together.
+  // Without decimals, or where the currency comes last, everything stays together.
   if (at < 0 || parts[parts.length - 1]!.type !== 'fraction')
     return [parts.map((p) => p.value).join(''), ''];
   const text = (some: typeof parts) => some.map((part) => part.value).join('');
@@ -36,7 +45,7 @@ export const formatNumber = (value: string, locale: string) =>
   cached(locale, { maximumFractionDigits: 10 }).format(value as Intl.StringNumericLiteral);
 /** The price of one unit can have more decimals than the currency. */
 export const formatPrice = (value: string, currency: string, locale: string) =>
-  cached(locale, { style: 'currency', currency, maximumFractionDigits: 8 }).format(
+  cached(locale, { ...money(currency), maximumFractionDigits: 8 }).format(
     value as Intl.StringNumericLiteral,
   );
 
@@ -79,12 +88,14 @@ export function parseAmount(text: string, locale: string): string | null {
   return fraction === undefined ? digits : `${digits}.${fraction}`;
 }
 
-/** Decimal text as the person would type it. */
+/** Decimal text as the person would type it: 500 and not 500.00. */
 export const toInput = (amount: string, locale: string) =>
-  amount.replace('.', separators(locale).decimal);
+  amount.replace(/\.0+$/, '').replace('.', separators(locale).decimal);
 
 export const amountExample = (currency: string, locale: string) =>
-  cached(locale, { minimumFractionDigits: currencyDigits(currency) }).format(1234);
+  cached(locale, {
+    minimumFractionDigits: withoutCents.has(currency) ? 0 : currencyDigits(currency),
+  }).format(1234);
 
 /** Dates are calendar days without a time, so they are formatted without shifting time zones. */
 export const formatDate = (
