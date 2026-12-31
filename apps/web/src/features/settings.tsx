@@ -59,7 +59,7 @@ const pages = [
       {
         path: 'preferences',
         label: 'Preferences',
-        detail: 'Theme, formats and time zone',
+        detail: 'Theme, formats and reminders',
         Icon: Palette,
       },
       {
@@ -271,6 +271,19 @@ export function PreferencesPage() {
           ]}
           {...form.register('weekStartsOn', { valueAsNumber: true })}
         />
+        <label className="flex min-h-11 items-center gap-3 px-1">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-accent"
+            {...form.register('emailReminders')}
+          />
+          <span>
+            <span className="font-medium">Email me reminders</span>
+            <span className="block text-sm text-muted">
+              At about 8 in the morning, when there is something new. Amounts are left out.
+            </span>
+          </span>
+        </label>
       </SettingsForm>
     </Section>
   );

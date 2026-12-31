@@ -86,6 +86,7 @@ export const settingsSchema = z.object({
   timezone: timezoneSchema,
   theme: z.enum(['system', 'light', 'dark']),
   weekStartsOn: z.union([z.literal(0), z.literal(1), z.literal(6)]),
+  emailReminders: z.boolean(),
 });
 export const updateSettingsSchema = settingsSchema
   .partial()

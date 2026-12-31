@@ -9,6 +9,7 @@ export const settingsColumns = {
   timezone: userSettings.timezone,
   theme: userSettings.theme,
   weekStartsOn: userSettings.weekStartsOn,
+  emailReminders: userSettings.emailReminders,
 };
 export const workspaceColumns = {
   id: workspaces.id,

@@ -114,7 +114,7 @@ async function currentEvents(db: Queryable, workspaceId: string, today: string) 
  * Brings one person's notifications up to date: adds new events, refreshes the facts of unread ones
  * and removes unread ones that no longer apply, such as a bill that has been paid.
  */
-async function refresh(db: Database, workspaceId: string, userId: string) {
+export async function refreshNotifications(db: Database, workspaceId: string, userId: string) {
   const events = await currentEvents(db, workspaceId, await todayFor(db, userId));
   const unread = and(
     eq(notifications.workspaceId, workspaceId),
@@ -161,7 +161,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       const { workspaceId, userId } = currentWorkspace(request);
-      await refresh(db, workspaceId, userId);
+      await refreshNotifications(db, workspaceId, userId);
       const mine = and(
         eq(notifications.workspaceId, workspaceId),
         eq(notifications.userId, userId),

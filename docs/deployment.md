@@ -110,6 +110,8 @@ The systemd, Caddy and nginx examples have not been run as part of this project.
 
 Render stops a free service after 15 minutes without visitors, and the next visit takes about a minute. It also blocks the ports of SMTP, which is why email goes over https. Every push to `main` puts the new version online.
 
+**Reminders by email** need a running server at about 8 in the morning. `.github/workflows/reminders.yml` wakes it three times, in UTC, in case GitHub is late or skips a turn; Finora still emails once a day. Change its address and times to your own. GitHub stops such timers after 60 days without a change in a public repository, and one click on its **Actions** page starts them again. A server that never sleeps does not need the file.
+
 A backup is one command on your own computer, with `DATABASE_URL` set to the Neon address. Neon keeps only a few hours of history on its free plan, so make backups regularly.
 
 ## Backups

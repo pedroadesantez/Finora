@@ -88,7 +88,7 @@ Member management has a permission but no routes yet. The personal workspace is 
 - Each due date can be handled once. Deleting the expense of a bill makes that date due again.
 - Monthly bills keep their original day: one due on the 31st falls on the last day of shorter months.
 - **Monthly cost** is an average: a yearly bill counts for one twelfth. It is not what is due this month.
-- **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. They appear only in the app; there are no email reminders.
+- **Notifications** are worked out when someone opens the app: bills within their reminder time or overdue, budgets from 80%, and goals reached. Unread ones disappear when they no longer apply. Whoever turns on **Email me reminders** in Preferences also gets the new ones by email.
 
 ## Investments, assets and loans
 

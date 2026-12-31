@@ -36,6 +36,7 @@ describe('profile and settings', () => {
       weekStartsOn: 0,
       locale: 'en-US',
       timezone: 'Europe/Lisbon',
+      emailReminders: false,
     });
   });
 

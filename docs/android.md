@@ -24,6 +24,8 @@ The pages talk to it through `apps/web/src/lib/native.ts`. Only pages of the ser
 
 To see one now, on a test phone: `adb shell cmd jobscheduler run -f io.github.pedroadesantez.finora.debug 1` (or `2`, they take turns).
 
+Some phones, such as those of Infinix, freeze an app seconds after it leaves the screen and hold back everything it planned until it is opened again. No battery or auto-start setting changed that on the phone it was tried on. There, use **Email me reminders** in Preferences instead.
+
 ## Try it on a phone
 
 You need the Android SDK, Java 17 or newer, and a phone with USB debugging on.

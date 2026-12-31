@@ -62,6 +62,9 @@ export const userSettings = pgTable(
     timezone: text('timezone').notNull().default('UTC'),
     theme: themeEnum('theme').notNull().default('system'),
     weekStartsOn: smallint('week_starts_on').notNull().default(1),
+    emailReminders: boolean('email_reminders').notNull().default(false),
+    /** The last day, by their own calendar, on which was checked what to remind them of. */
+    remindedOn: date('reminded_on'),
     updatedAt: updatedAt(),
   },
   (t) => [check('user_settings_week_start', sql`${t.weekStartsOn} in (0, 1, 6)`)],
@@ -931,6 +934,7 @@ export const notifications = pgTable(
     eventKey: text('event_key').notNull(),
     data: jsonb('data').$type<NotificationData>().notNull(),
     readAt: at('read_at'),
+    emailedAt: at('emailed_at'),
     createdAt: createdAt(),
   },
   (t) => [unique('notifications_event_key').on(t.userId, t.workspaceId, t.eventKey)],
