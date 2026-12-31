@@ -76,3 +76,27 @@ it('upgrades from every earlier phase and keeps the records', async () => {
     await client.end();
   }
 });
+
+it('waits only so long for another deployment, and not for a connection it left open', async () => {
+  const other = new pg.Client({ connectionString: url });
+  await other.connect();
+  try {
+    await other.query('begin');
+    await other.query('select pg_advisory_xact_lock(727402)');
+    await expect(runMigrations(url, migrationsFolder, 200)).rejects.toMatchObject({
+      cause: { code: '55P03' },
+    });
+    // The connection stays open, as it does in a connection pooler.
+    await other.query('commit');
+    await runMigrations(url, migrationsFolder, 200);
+    // Two at once take turns.
+    await Promise.all([runMigrations(url, migrationsFolder), runMigrations(url, migrationsFolder)]);
+    const { rows } = await other.query(
+      `select count(*)::int as n from pg_locks where locktype = 'advisory'
+       and database = (select oid from pg_database where datname = current_database())`,
+    );
+    expect(rows).toEqual([{ n: 0 }]);
+  } finally {
+    await other.end();
+  }
+});
