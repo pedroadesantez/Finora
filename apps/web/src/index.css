@@ -207,6 +207,10 @@
 @utility figure-lg {
   @apply text-[2.125rem] leading-tight font-semibold tracking-[-0.035em] tabular-nums;
 }
+/* Figures in pairs. One that needs more than half of the width gets a line of its own. */
+@utility figure-pairs {
+  @apply flex flex-wrap gap-4 *:max-w-full *:min-w-[calc(50%-0.55rem)] *:grow;
+}
 @utility figure-md {
   @apply text-lg leading-snug font-semibold tracking-[-0.02em] tabular-nums;
 }

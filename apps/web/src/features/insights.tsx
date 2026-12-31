@@ -149,7 +149,7 @@ function ForecastPart() {
           className={cx(query.isPlaceholderData && 'opacity-60')}
         >
           <MissingRates currencies={data.missingRates} />
-          <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-4 rounded-panel bg-surface p-5 *:first:col-span-2">
+          <dl className="mb-3 figure-pairs rounded-panel bg-surface p-5 *:first:w-full">
             {[
               ['In your accounts today', data.start],
               [`Expected on ${date(data.points.at(-1)!.date)}`, data.end],
@@ -199,7 +199,7 @@ function ForecastPart() {
               No bills, invoices or pending entries before {date(addDays(today, days))}.
             </p>
           ) : (
-            <table className="mt-5 block rounded-panel bg-surface px-4 text-left [&_tr]:flex [&_tr]:items-center [&_tr>*:first-child]:min-w-0 [&_tr>*:first-child]:flex-1">
+            <table className="mt-5 block rounded-panel bg-surface px-4 text-left *:block [&_tr]:flex [&_tr]:items-center [&_tr>*:first-child]:min-w-0 [&_tr>*:first-child]:flex-1">
               <caption className="sr-only">Expected money in and out</caption>
               <thead className="text-sm text-muted">
                 <tr className="border-b border-line">
@@ -267,7 +267,7 @@ export function InsightsPage() {
                 Finora needs three full months of entries to know what is usual for you.
               </p>
             )}
-            <h2 className="mt-8 mb-2">Worth a look</h2>
+            <h2 className="mt-8 mb-2.5 px-1">Worth a look</h2>
             {data.unusual.length === 0 ? (
               <p className="px-1 text-muted">Nothing unusual in your recent spending.</p>
             ) : (

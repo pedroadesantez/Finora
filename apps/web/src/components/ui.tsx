@@ -403,7 +403,7 @@ export function EmptyState({
   return (
     <div className="panel px-6 py-10 text-center">
       <h2 className="text-lg">{title}</h2>
-      <p className="mx-auto mt-1.5 mb-6 max-w-xs text-muted">{text}</p>
+      <p className="mx-auto mt-1.5 mb-6 max-w-xs text-balance text-muted">{text}</p>
       {action}
     </div>
   );
@@ -529,6 +529,34 @@ export function Pager({
   );
 }
 
+/** Keeps a large figure on one line: it gets smaller when the space is too narrow for it. */
+export function FitFigure({
+  text,
+  small = '',
+  className,
+}: {
+  text: string;
+  /** What follows in a smaller size. */
+  small?: string;
+  className?: string;
+}) {
+  // About how wide the characters are, in units of the font size. Digits all have the same width.
+  const width = (part: string) =>
+    [...part].reduce((sum, c) => sum + (/\p{L}/u.test(c) ? 0.7 : /[\d+−-]/.test(c) ? 0.6 : 0.3), 0);
+  const units = width(text) + width(small) * 0.65;
+  return (
+    <span className={cx('@container block figure-lg', className)}>
+      <span
+        className="block whitespace-nowrap"
+        style={{ fontSize: `min(1em, ${(100 / units).toFixed(2)}cqi)` }}
+      >
+        {text}
+        {small && <span className="text-[0.65em] opacity-75">{small}</span>}
+      </span>
+    </span>
+  );
+}
+
 /** The figure a page is about. Its decimals step back, because the whole part is what people read. */
 export function BigMoney({
   amount,
@@ -542,12 +570,7 @@ export function BigMoney({
   className?: string;
 }) {
   const [whole, fraction] = splitMoney(amount, currency, locale);
-  return (
-    <span className={cx('figure-lg break-words', className)}>
-      {whole}
-      {fraction && <span className="text-[0.65em] opacity-75">{fraction}</span>}
-    </span>
-  );
+  return <FitFigure text={whole} small={fraction} className={className} />;
 }
 
 /** Small round mark at the start of a row, for what the row is at a glance. */

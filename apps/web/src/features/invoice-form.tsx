@@ -267,7 +267,10 @@ function Fields({
         >
           <Plus size={20} aria-hidden /> Add line
         </Button>
-        <dl aria-live="polite" className="mt-4 panel grid grid-cols-2 gap-y-1 py-5 tabular-nums">
+        <dl
+          aria-live="polite"
+          className="mt-4 panel grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-5 tabular-nums"
+        >
           <dt className="text-muted">Before tax</dt>
           <dd className="text-right">{money(totals.net)}</dd>
           <dt className="text-muted">Tax</dt>

@@ -193,25 +193,34 @@ function Paper({ invoice }: { invoice: Invoice }) {
           })}
         </tbody>
       </table>
-      <dl className="ml-auto grid max-w-sm break-inside-avoid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-line pt-4 tabular-nums">
-        <dt className="text-muted">Before tax</dt>
-        <dd className="text-right">{money(invoice.net)}</dd>
+      {/* An amount too wide to stand beside its label goes below it. */}
+      <dl className="ml-auto max-w-sm break-inside-avoid space-y-1 border-t border-line pt-4 tabular-nums *:flex *:flex-wrap *:justify-between *:gap-x-6">
+        <div>
+          <dt className="text-muted">Before tax</dt>
+          <dd className="ml-auto">{money(invoice.net)}</dd>
+        </div>
         {invoice.taxes.map((tax) => (
-          <div key={tax.rate} className="contents">
+          <div key={tax.rate}>
             <dt className="text-muted">
               Tax {formatNumber(tax.rate, locale)}% on {money(tax.base)}
             </dt>
-            <dd className="text-right">{money(tax.amount)}</dd>
+            <dd className="ml-auto">{money(tax.amount)}</dd>
           </div>
         ))}
-        <dt className="text-lg font-semibold">Total</dt>
-        <dd className="text-right text-lg font-semibold">{money(invoice.total)}</dd>
+        <div className="text-lg font-semibold">
+          <dt>Total</dt>
+          <dd className="ml-auto">{money(invoice.total)}</dd>
+        </div>
         {!isZero(invoice.paid) && (
           <>
-            <dt className="text-muted">Paid</dt>
-            <dd className="text-right">{money(invoice.paid)}</dd>
-            <dt className="font-semibold">Left to pay</dt>
-            <dd className="text-right font-semibold">{money(invoice.open)}</dd>
+            <div>
+              <dt className="text-muted">Paid</dt>
+              <dd className="ml-auto">{money(invoice.paid)}</dd>
+            </div>
+            <div className="font-semibold">
+              <dt>Left to pay</dt>
+              <dd className="ml-auto">{money(invoice.open)}</dd>
+            </div>
           </>
         )}
       </dl>

@@ -7,6 +7,7 @@ import type { UseFormRegisterReturn } from 'react-hook-form';
 import { Link } from 'react-router';
 import {
   ConfirmDialog,
+  FitFigure,
   LoadError,
   Loading,
   Notice,
@@ -238,11 +239,13 @@ export function History<T extends { id: string }>({
 
 export function Figures({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="mb-6 grid grid-cols-2 gap-x-4 gap-y-4 px-1">
+    <dl className="mb-6 figure-pairs px-1">
       {items.map(({ label, value }, i) => (
-        <div key={label} className={cx(i === 0 && 'col-span-2')}>
+        <div key={label} className={cx(i === 0 && 'w-full')}>
           <dt className="text-sm text-muted">{label}</dt>
-          <dd className={cx('break-words', i === 0 ? 'figure-lg' : 'figure-md')}>{value}</dd>
+          <dd className={cx(i > 0 && 'figure-md break-words')}>
+            {i === 0 && typeof value === 'string' ? <FitFigure text={value} /> : value}
+          </dd>
         </div>
       ))}
     </dl>

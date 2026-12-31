@@ -324,10 +324,7 @@ export function SalesAndTax() {
       </div>
       <dl
         aria-busy={query.isPlaceholderData}
-        className={cx(
-          'panel grid grid-cols-2 gap-x-4 gap-y-4 py-5 *:last:col-span-2',
-          query.isPlaceholderData && 'opacity-60',
-        )}
+        className={cx('panel figure-pairs py-5', query.isPlaceholderData && 'opacity-60')}
       >
         {columns.map(([label, amount]) => (
           <div key={label}>

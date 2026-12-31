@@ -212,8 +212,8 @@ function Overview() {
           aria-label="Your money"
           className="overflow-hidden rounded-3xl bg-brand px-5 pt-5 text-on-brand"
         >
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 pb-1">
-            <div className="col-span-2">
+          <dl className="figure-pairs pb-1">
+            <div className="w-full">
               <dt className="text-sm text-on-brand/75">Money you have today</dt>
               <dd className="mt-1">
                 <BigMoney
@@ -283,8 +283,8 @@ function Overview() {
           next={month < current ? () => setMonth(nextMonth(month)) : undefined}
         />
         <div className="panel mt-3 py-5">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-            <div className="col-span-2">
+          <dl className="figure-pairs">
+            <div className="w-full">
               <dt className="text-sm text-muted">Net cash flow</dt>
               <dd className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">
                 {money(data.flow.net)}
