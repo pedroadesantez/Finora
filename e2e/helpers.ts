@@ -56,7 +56,10 @@ export async function emailedLink(email: string, path: string) {
 }
 
 /** Creates a confirmed account through the API, for tests about something else. */
-export async function createUser(request: APIRequestContext) {
+export async function createUser(
+  request: APIRequestContext,
+  basics: { baseCurrency?: string; timezone?: string } = {},
+) {
   const email = newEmail();
   const post = async (path: string, data: object) => {
     const response = await request.post(`/api/v1/auth/${path}`, {
@@ -71,6 +74,7 @@ export async function createUser(request: APIRequestContext) {
     displayName: 'Ines Duarte',
     baseCurrency: 'EUR',
     timezone: 'Europe/Lisbon',
+    ...basics,
   });
   const link = await emailedLink(email, '/verify-email');
   await post('verify-email', { token: link.split('token=')[1] });

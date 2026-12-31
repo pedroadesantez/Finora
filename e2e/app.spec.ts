@@ -152,6 +152,22 @@ test('explains when the server cannot be reached', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('Could not reach Finora');
 });
 
+test('the basics stay on one line on a narrow phone', async ({ page, request }) => {
+  const email = await createUser(request, { baseCurrency: 'KES', timezone: 'Africa/Nairobi' });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  for (const value of ['Kenyan Shilling (KES)', 'Africa/Nairobi']) {
+    const lines = await page.getByText(value, { exact: true }).evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length;
+    });
+    expect(lines, value).toBe(1);
+  }
+  await inspect(page, 'narrow-basics');
+});
+
 for (const [device, viewport] of [
   ['large', { width: 430, height: 932 }],
   ['phone', { width: 360, height: 740 }],

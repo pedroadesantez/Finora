@@ -68,10 +68,11 @@ function Setup() {
       <ul className="mt-4 panel rows">
         {rows.map((row) => (
           <li key={row.label}>
-            <Link to={row.to} className="flex min-h-14 flex-wrap items-center gap-x-4 py-2">
-              <span className="w-36 font-medium">{row.label}</span>
-              <span className="min-w-0 flex-1 break-words text-muted">
-                {row.value ?? 'Not set'}
+            <Link to={row.to} className="flex min-h-14 items-center gap-4 py-3">
+              {/* Below each other, so a long value has the whole width of a narrow phone. */}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{row.label}</span>
+                <span className="block break-words text-muted">{row.value ?? 'Not set'}</span>
               </span>
               <span className="font-semibold text-accent">{row.value ? 'Change' : 'Set'}</span>
             </Link>
