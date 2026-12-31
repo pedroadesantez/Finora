@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,6 +50,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private lateinit var offline: View
+    private lateinit var loading: LoadingView
+
+    /** Whether the app still waits for its first page. */
+    private var waiting = false
+    private val askAgain = Runnable { web.reload() }
+    private val giveUp = Runnable {
+        stopWaiting(reached = false)
+        web.stopLoading()
+    }
 
     private var choosing: ValueCallback<Array<Uri>>? = null
     private val chooser = registerForActivityResult(StartActivityForResult()) { result ->
@@ -73,9 +84,11 @@ class MainActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
         offline = offlineView()
+        loading = LoadingView(this)
         root = FrameLayout(this).apply {
             addView(web, MATCH_PARENT, MATCH_PARENT)
             addView(offline, MATCH_PARENT, MATCH_PARENT)
+            addView(loading, MATCH_PARENT, MATCH_PARENT)
         }
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -88,6 +101,7 @@ class MainActivity : ComponentActivity() {
         prepare(web)
         onBackPressedDispatcher.addCallback(this) { goBack() }
 
+        await()
         val sent = sentIn(intent)
         if (sent != null) {
             web.loadUrl(sent)
@@ -98,7 +112,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        sentIn(intent)?.let(web::loadUrl)
+        sentIn(intent)?.let {
+            await()
+            web.loadUrl(it)
+        }
     }
 
     private fun sentIn(intent: Intent) = intent.dataString?.takeIf(links::mayBeSentIn)
@@ -115,6 +132,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        root.removeCallbacks(askAgain)
+        root.removeCallbacks(giveUp)
         root.removeView(web)
         web.destroy()
         super.onDestroy()
@@ -194,7 +213,7 @@ class MainActivity : ComponentActivity() {
 
     /** Closes an open panel first, then goes a page back, and leaves the app from the first page. */
     private fun goBack() {
-        if (offline.isVisible) {
+        if (offline.isVisible || waiting) {
             moveTaskToBack(true)
             return
         }
@@ -217,6 +236,38 @@ class MainActivity : ComponentActivity() {
 
     private fun tell(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
+    private fun await() {
+        waiting = true
+        root.removeCallbacks(giveUp)
+        root.postDelayed(giveUp, GIVE_UP_AFTER)
+        offline.isVisible = false
+        loading.show()
+    }
+
+    private fun stopWaiting(reached: Boolean) {
+        waiting = false
+        root.removeCallbacks(askAgain)
+        root.removeCallbacks(giveUp)
+        offline.isVisible = !reached
+        loading.hide()
+    }
+
+    /**
+     * A server that was asleep can first answer with a page of its host, which is not Finora. That
+     * stays hidden, and the app asks again until Finora is there or it has taken too long.
+     */
+    private fun lookAtPage() {
+        if (!waiting) return
+        web.evaluateJavascript("document.getElementById('root') !== null") { answer ->
+            root.removeCallbacks(askAgain)
+            when {
+                !waiting -> Unit
+                answer == "true" -> stopWaiting(reached = true)
+                else -> root.postDelayed(askAgain, ASK_AGAIN_AFTER)
+            }
+        }
+    }
+
     private fun offlineView(): View {
         val gap = (24 * resources.displayMetrics.density).toInt()
         fun text(id: Int, size: Float) = TextView(this).apply {
@@ -238,7 +289,21 @@ class MainActivity : ComponentActivity() {
             addView(
                 Button(context).apply {
                     setText(R.string.try_again)
-                    setOnClickListener { web.reload() }
+                    // The same as the buttons of the pages.
+                    isAllCaps = false
+                    textSize = 15f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    stateListAnimator = null
+                    setTextColor(getColor(R.color.on_accent))
+                    background = GradientDrawable().apply {
+                        setColor(getColor(R.color.accent))
+                        cornerRadius = gap.toFloat()
+                    }
+                    setPadding(gap, 0, gap, 0)
+                    setOnClickListener {
+                        await()
+                        web.reload()
+                    }
                 },
                 WRAP_CONTENT,
                 WRAP_CONTENT,
@@ -269,11 +334,15 @@ class MainActivity : ComponentActivity() {
         ) {
             if (!request.isForMainFrame) return
             failed = true
-            offline.isVisible = true
+            stopWaiting(reached = false)
+        }
+
+        override fun onPageCommitVisible(view: WebView, url: String) {
+            if (!failed) lookAtPage()
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (!failed) offline.isVisible = false
+            if (!failed) lookAtPage()
         }
     }
 
@@ -294,5 +363,11 @@ class MainActivity : ComponentActivity() {
                 false
             }
         }
+    }
+
+    private companion object {
+        /** A sleeping server needs about a minute. */
+        const val GIVE_UP_AFTER = 90_000L
+        const val ASK_AGAIN_AFTER = 3_000L
     }
 }

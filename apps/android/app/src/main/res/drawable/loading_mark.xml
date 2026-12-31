@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- apps/web/public/favicon.svg, as the loading screen of the web app shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <group>
+        <clip-path android:pathData="M17 0H47A17 17 0 0 1 64 17V47A17 17 0 0 1 47 64H17A17 17 0 0 1 0 47V17A17 17 0 0 1 17 0Z" />
+        <path
+            android:fillColor="#183C32"
+            android:pathData="M0 0H64V64H0Z" />
+        <path
+            android:fillColor="#20493D"
+            android:pathData="M18 64A46 46 0 0 1 64 18V64Z" />
+    </group>
+    <group android:translateX="-0.5">
+        <path
+            android:fillColor="#C5F277"
+            android:pathData="M15 53V29A18 18 0 0 1 33 11H52V12A11 11 0 0 1 41 23H33A6 6 0 0 0 27 29V41A12 12 0 0 1 15 53Z" />
+        <path
+            android:fillColor="#F5F6F2"
+            android:pathData="M31 42V33A6 6 0 0 1 37 27H49V28A14 14 0 0 1 35 42Z" />
+    </group>
+</vector>

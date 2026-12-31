@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A quiet circle with a bright quarter on top. The whole of it turns. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    <path
+        android:pathData="M40 1.5A38.5 38.5 0 1 1 39.99 1.5Z"
+        android:strokeWidth="3"
+        android:strokeColor="@color/line" />
+    <path
+        android:pathData="M12.78 12.78A38.5 38.5 0 0 1 67.22 12.78"
+        android:strokeWidth="3"
+        android:strokeColor="@color/accent" />
+</vector>

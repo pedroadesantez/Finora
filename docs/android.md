@@ -4,15 +4,16 @@
 
 ## What it adds
 
-| Part          | How                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Links         | Only pages of its own server open inside. Web, mail, phone and authenticator links open in other apps            |
-| Files         | Reports and spreadsheets are saved where the person chooses, and uploads use Android's file picker               |
-| Printing      | Android's print screen, which can also make a PDF                                                                |
-| Back button   | Closes an open panel, then goes a page back, and leaves the app from Home                                        |
-| Colors        | The bars of the phone follow the theme chosen in Finora                                                          |
-| No connection | Its own page with a button to try again                                                                          |
-| Privacy       | Nothing goes into Android's backup, and from Android 13 the list of recent apps shows no picture of the contents |
+| Part          | How                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Links         | Only pages of its own server open inside. Web, mail, phone and authenticator links open in other apps                               |
+| Files         | Reports and spreadsheets are saved where the person chooses, and uploads use Android's file picker                                  |
+| Printing      | Android's print screen, which can also make a PDF                                                                                   |
+| Back button   | Closes an open panel, then goes a page back, and leaves the app from Home                                                           |
+| Colors        | The bars of the phone follow the theme chosen in Finora                                                                             |
+| No connection | Its own page with a button to try again                                                                                             |
+| Starting      | Shows its own loading screen until Finora has answered. A server that was asleep gets 90 seconds, and pages of its host stay hidden |
+| Privacy       | Nothing goes into Android's backup, and from Android 13 the list of recent apps shows no picture of the contents                    |
 
 The pages talk to it through `apps/web/src/lib/native.ts`. Only pages of the server the app was built for can do so.
 

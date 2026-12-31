@@ -4,6 +4,9 @@
     <color name="canvas">#F5F6F2</color>
     <color name="ink">#101C19</color>
     <color name="accent">#183C32</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="line">#E4E8E0</color>
+    <color name="muted">#59665F</color>
     <style name="Finora" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:colorAccent">@color/accent</item>
