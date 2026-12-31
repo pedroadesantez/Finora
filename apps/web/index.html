@@ -9,7 +9,17 @@
     <script src="/theme.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Until the app has loaded. The same as Splash in src/components/ui.tsx. -->
+      <div class="grid min-h-dvh place-items-center bg-canvas">
+        <div class="relative grid size-20 place-items-center">
+          <span
+            class="absolute inset-0 animate-spin rounded-full border-3 border-line border-t-accent"
+          ></span>
+          <img src="/favicon.svg" alt="" class="size-10" />
+        </div>
+      </div>
+    </div>
     <noscript>Finora needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

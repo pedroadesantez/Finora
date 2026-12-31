@@ -15,6 +15,7 @@ import {
 import { DropdownMenu } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { buttonClass } from '../components/ui';
+import { Select } from '../components/select';
 import { cx } from '../lib/util';
 
 const itemClass =
@@ -273,7 +274,7 @@ export function Toolbar({
         disabled={readOnly}
         onClick={() => style('alignment.wrap_text', String(!alignment?.wrap_text))}
       />
-      <select
+      <Select
         aria-label="Number format"
         value={num_fmt}
         disabled={readOnly}
@@ -286,7 +287,7 @@ export function Toolbar({
             {label}
           </option>
         ))}
-      </select>
+      </Select>
       <ActionMenu
         trigger={<MenuButton disabled={readOnly || locked}>Rows and columns</MenuButton>}
         items={cellMenu}

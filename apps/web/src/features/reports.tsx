@@ -5,6 +5,7 @@ import { FileDown, FileSpreadsheet, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
 import { BalanceChart, CashFlowChart } from '../components/charts';
+import { Select } from '../components/select';
 import { useToast } from '../components/toast';
 import {
   BigMoney,
@@ -298,7 +299,7 @@ export function ReportPage() {
           ))}
         </nav>
         <div className="space-y-4">
-          <select
+          <Select
             aria-label="Period"
             value={custom ? 'custom' : period}
             onChange={(event) => {
@@ -314,7 +315,7 @@ export function ReportPage() {
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
           {custom && <Dates from={from} to={to} today={today} />}
         </div>
       </div>

@@ -5,7 +5,8 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
   workers: 5,
-  timeout: 30_000,
+  // For a whole test. Some open a dozen pages, and each single check still has 5 seconds.
+  timeout: 90_000,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:4100',

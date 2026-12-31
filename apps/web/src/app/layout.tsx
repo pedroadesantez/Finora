@@ -36,6 +36,7 @@ import {
   ScrollRestoration,
   useLocation,
   useNavigate,
+  useNavigation,
 } from 'react-router';
 import { useToast } from '../components/toast';
 import {
@@ -47,6 +48,7 @@ import {
   overlayClass,
   SelectField,
   sheetClass,
+  Splash,
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { notificationsQuery, useWorkspace } from '../lib/records';
@@ -334,6 +336,7 @@ function TopBar() {
   const { workspaces } = useAccount();
   const { workspace, isBusiness } = useWorkspace();
   const unread = useQuery(notificationsQuery(workspace.id)).data?.unread ?? 0;
+  const opening = useNavigation().state !== 'idle';
   const top = ['/', '/transactions', isBusiness ? '/invoices' : '/accounts'].includes(pathname);
   return (
     <header className="sticky top-0 z-10 bg-canvas/92 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
@@ -363,6 +366,11 @@ function TopBar() {
           )}
         </NavLink>
       </div>
+      {opening && (
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 animate-late overflow-hidden">
+          <div className="h-full w-2/5 animate-progress rounded-full bg-accent" />
+        </div>
+      )}
     </header>
   );
 }
@@ -422,15 +430,7 @@ function Shell() {
 export function AppLayout() {
   const query = useQuery(sessionQuery);
   const { pathname, search } = useLocation();
-  if (query.isPending)
-    return (
-      <div role="status" className="grid min-h-dvh place-items-center">
-        <span className="animate-glow">
-          <Logo />
-        </span>
-        <span className="sr-only">Loading…</span>
-      </div>
-    );
+  if (query.isPending) return <Splash />;
   if (query.data === undefined) {
     return (
       <div className="mx-auto max-w-md space-y-4 px-5 py-20">

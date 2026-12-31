@@ -1,7 +1,7 @@
 import { createBrowserRouter, Link, Navigate, Outlet } from 'react-router';
 import type { ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { buttonClass, Loading } from '../components/ui';
+import { buttonClass, Splash } from '../components/ui';
 import {
   AuthLayout,
   ForgotPasswordPage,
@@ -50,7 +50,7 @@ const page =
 export const router = createBrowserRouter([
   {
     element: <Root />,
-    hydrateFallbackElement: <Loading />,
+    hydrateFallbackElement: <Splash />,
     errorElement: (
       <Message
         title="This page stopped working"

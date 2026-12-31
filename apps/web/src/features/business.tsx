@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { useToast } from '../components/toast';
+import { Select } from '../components/select';
 import {
   Button,
   buttonClass,
@@ -304,7 +305,7 @@ export function SalesAndTax() {
     <section>
       <div className="mb-2.5 flex items-center justify-between gap-4 px-1">
         <h2>Invoices</h2>
-        <select
+        <Select
           aria-label="Period"
           value={period}
           onChange={(event) => setPeriod(event.target.value as Period)}
@@ -315,7 +316,7 @@ export function SalesAndTax() {
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <MissingRates currencies={missingRates} />
       <div className="panel rows mb-3">

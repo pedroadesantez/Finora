@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  LoaderCircle,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -13,6 +14,10 @@ import { AlertDialog, Dialog } from 'radix-ui';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { splitMoney } from '../lib/money';
 import { cx } from '../lib/util';
+import { Select } from './select';
+import { overlayClass, sheetClass } from './sheet';
+
+export { overlayClass, sheetClass };
 
 const buttonStyles = {
   primary: 'bg-accent text-on-accent',
@@ -31,13 +36,14 @@ export const buttonClass = (variant: keyof typeof buttonStyles = 'primary') =>
     buttonStyles[variant],
   );
 
-/** `busy` blocks repeated clicks while a request is running. */
+/** `busy` blocks repeated clicks while a request is running, and shows that it is. */
 export function Button({
   variant,
   busy,
   disabled,
   className,
   type = 'button',
+  children,
   ...props
 }: ButtonProps) {
   return (
@@ -47,7 +53,10 @@ export function Button({
       aria-busy={busy || undefined}
       className={cx(buttonClass(variant), className)}
       {...props}
-    />
+    >
+      {busy && <LoaderCircle size={18} aria-hidden className="shrink-0 animate-spin" />}
+      {children}
+    </button>
   );
 }
 
@@ -56,9 +65,10 @@ interface FieldProps {
   hint?: string;
   error?: string;
 }
-const controlClass = (error?: string) =>
+const controlClass = (error?: string, size = 'min-h-13 text-base') =>
   cx(
-    'block min-h-13 w-full rounded-control border bg-field px-4 text-base text-ink transition-colors placeholder:text-muted',
+    'block w-full rounded-control border bg-field px-4 text-ink transition-colors placeholder:text-muted',
+    size,
     'focus:border-accent focus:bg-surface focus:outline-none',
     error ? 'border-danger' : 'border-control/40',
   );
@@ -109,9 +119,13 @@ export function TextField({
       <input
         {...describe(id, { hint, error })}
         className={cx(
-          controlClass(error),
           // The amount is what the form is about.
-          prominent && 'min-h-18 text-3xl font-semibold tracking-[-0.03em] tabular-nums',
+          prominent
+            ? controlClass(
+                error,
+                'min-h-18 text-3xl font-semibold tracking-[-0.03em] tabular-nums placeholder:opacity-60',
+              )
+            : controlClass(error),
           className,
         )}
         {...props}
@@ -166,7 +180,7 @@ export function SelectField({
   const id = useId();
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <select
+      <Select
         {...describe(id, { hint, error })}
         className={cx(controlClass(error), 'pr-10 text-ellipsis')}
         {...props}
@@ -177,7 +191,7 @@ export function SelectField({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }
@@ -230,12 +244,6 @@ export function Section({
   );
 }
 
-/** Everything that opens over a page rises from the bottom, where the thumb is. */
-export const overlayClass =
-  'fixed inset-0 bg-[#06100d]/60 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in';
-export const sheetClass =
-  'fixed inset-x-0 bottom-0 mx-auto w-full max-w-lg rounded-t-[1.75rem] bg-surface outline-none data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in';
-
 export function ConfirmDialog({
   trigger,
   title,
@@ -287,21 +295,36 @@ export function ConfirmDialog({
   );
 }
 
+/** The shape of what is coming. It waits a moment, so a quick answer does not make it flash. */
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" className="py-2">
       <span className="sr-only">{label}…</span>
-      <div aria-hidden className="panel animate-glow space-y-5 py-5">
+      <div aria-hidden className="panel rows animate-late">
         {['w-2/5', 'w-3/5', 'w-1/2'].map((width) => (
-          <div key={width} className="flex items-center gap-3">
-            <div className="size-10 rounded-full bg-sunken" />
-            <div className="flex-1 space-y-2">
-              <div className={cx('h-3 rounded-full bg-sunken', width)} />
-              <div className="h-2.5 w-1/4 rounded-full bg-sunken" />
+          <div key={width} className="flex items-center gap-3 py-4">
+            <div className="skeleton size-10 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2.5">
+              <div className={cx('skeleton h-3 rounded-full', width)} />
+              <div className="skeleton h-2.5 w-1/4 rounded-full" />
             </div>
+            <div className="skeleton h-3 w-14 rounded-full" />
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** While Finora starts. index.html shows the same before any of this has loaded. */
+export function Splash() {
+  return (
+    <div role="status" className="grid min-h-dvh place-items-center bg-canvas">
+      <div aria-hidden className="relative grid size-20 place-items-center">
+        <span className="absolute inset-0 animate-spin rounded-full border-3 border-line border-t-accent" />
+        <img src="/favicon.svg" alt="" className="size-10" />
+      </div>
+      <span className="sr-only">Loading…</span>
     </div>
   );
 }
@@ -395,15 +418,25 @@ export function EmptyState({
   title,
   text,
   action,
+  Icon,
 }: {
   title: string;
   text: string;
   action?: ReactNode;
+  Icon?: LucideIcon;
 }) {
   return (
     <div className="panel px-6 py-10 text-center">
+      {Icon && (
+        <span
+          aria-hidden
+          className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-accent-soft"
+        >
+          <Icon size={24} strokeWidth={1.75} />
+        </span>
+      )}
       <h2 className="text-lg">{title}</h2>
-      <p className="mx-auto mt-1.5 mb-6 max-w-xs text-balance text-muted">{text}</p>
+      <p className="mx-auto mt-1.5 mb-6 max-w-xs text-balance text-muted last:mb-0">{text}</p>
       {action}
     </div>
   );
