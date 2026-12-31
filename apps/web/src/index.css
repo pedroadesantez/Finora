@@ -199,6 +199,17 @@
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
   }
+  /* Finora draws the icon and opens its own calendar. */
+  .date-input {
+    appearance: none;
+    padding-right: 2.75rem;
+  }
+  .date-input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+  .date-input::-webkit-date-and-time-value {
+    text-align: start;
+  }
   ::selection {
     background: #c5f277;
     color: #101c19;

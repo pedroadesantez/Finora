@@ -14,6 +14,7 @@ import { AlertDialog, Dialog } from 'radix-ui';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { splitMoney } from '../lib/money';
 import { cx } from '../lib/util';
+import { DateInput } from './date-input';
 import { Select } from './select';
 import { overlayClass, sheetClass } from './sheet';
 
@@ -111,9 +112,26 @@ export function TextField({
   error,
   className,
   prominent,
+  clearable,
   ...props
-}: FieldProps & ComponentProps<'input'> & { prominent?: boolean }) {
+}: FieldProps &
+  ComponentProps<'input'> & {
+    prominent?: boolean;
+    /** Only for dates: offers to empty the field again. */
+    clearable?: boolean;
+  }) {
   const id = useId();
+  if (props.type === 'date')
+    return (
+      <Field id={id} label={label} hint={hint} error={error}>
+        <DateInput
+          {...describe(id, { hint, error })}
+          className={cx(controlClass(error), className)}
+          clearable={clearable}
+          {...props}
+        />
+      </Field>
+    );
   return (
     <Field id={id} label={label} hint={hint} error={error}>
       <input

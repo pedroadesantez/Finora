@@ -67,3 +67,12 @@ export function describeDevice(userAgent: string | null) {
             : null;
   return system ? `${browser} on ${system}` : browser;
 }
+
+/** Sets the value the way the browser does, so forms and `onChange` hear of it. */
+export function setNativeValue(field: HTMLInputElement | HTMLSelectElement, value: string) {
+  if (field.value === value) return;
+  const { prototype } = field instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+  Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+}

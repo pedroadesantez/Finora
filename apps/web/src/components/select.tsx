@@ -2,7 +2,7 @@ import { normalize } from '@finora/finance';
 import { Check, Search, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useState, type ComponentProps, type KeyboardEvent } from 'react';
-import { cx } from '../lib/util';
+import { cx, setNativeValue } from '../lib/util';
 import { overlayClass, sheetClass } from './sheet';
 
 interface Choice {
@@ -17,14 +17,6 @@ interface Opened {
 
 /** Lists longer than this, such as currencies, can be searched. */
 const SEARCH_FROM = 12;
-
-/** Sets the value the way the browser does, so forms and `onChange` hear of it. */
-function choose(select: HTMLSelectElement, value: string) {
-  if (select.value === value) return;
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
-  select.dispatchEvent(new Event('input', { bubbles: true }));
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-}
 
 function Choices({ opened, close }: { opened: Opened; close: () => void }) {
   const { select, title, choices } = opened;
@@ -102,7 +94,7 @@ function Choices({ opened, close }: { opened: Opened; close: () => void }) {
               role="option"
               aria-selected={selected}
               onClick={() => {
-                choose(select, value);
+                setNativeValue(select, value);
                 close();
               }}
               className={cx(

@@ -94,6 +94,7 @@ function GoalForm({ goal, close }: { goal?: Goal; close: () => void }) {
         type="date"
         hint="With a date, Finora works out how much to save each month."
         error={errors.targetDate?.message}
+        clearable
         {...form.register('targetDate')}
       />
       <div className="form-actions">

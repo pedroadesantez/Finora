@@ -138,8 +138,8 @@ export function TransactionsPage() {
                   ]}
                   {...field('status')}
                 />
-                <TextField label="From" type="date" {...field('from')} />
-                <TextField label="To" type="date" {...field('to')} />
+                <TextField label="From" type="date" clearable {...field('from')} />
+                <TextField label="To" type="date" clearable {...field('to')} />
               </div>
               <SelectField
                 label="Order"

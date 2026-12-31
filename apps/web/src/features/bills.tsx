@@ -238,6 +238,7 @@ function BillFields({ bill, close }: { bill?: Bill; close: () => void }) {
             label="Ends on (optional)"
             type="date"
             error={errors.endsOn?.message}
+            clearable
             {...form.register('endsOn')}
           />
         )}
