@@ -204,6 +204,16 @@
     appearance: none;
     padding-right: 2.75rem;
   }
+  /* Its own text, which follows the language of the phone, makes way for that of Finora. */
+  .date-input-shown {
+    color: transparent;
+  }
+  .date-input-shown::-webkit-datetime-edit {
+    opacity: 0;
+  }
+  .date-input-shown::-webkit-date-and-time-value {
+    opacity: 0;
+  }
   .date-input::-webkit-calendar-picker-indicator {
     display: none;
   }

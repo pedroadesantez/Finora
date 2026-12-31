@@ -51,6 +51,28 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(date).toHaveValue(day());
     await look('form');
 
+    // The keyboard still types a date, and the field then shows it in the format of the preferences.
+    const shown = form.locator('div:has(> input[type=date]) > span');
+    await date.fill('2026-11-05');
+    await expect(shown).toHaveText('11/05/2026');
+    await page.goto('/settings/preferences');
+    await page.getByLabel('Number and date format').selectOption('en-GB');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Example: 12,345.67 and 31/12/2026')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /saved/i }).first()).toBeVisible();
+    await page.goto('/accounts');
+    await page.getByRole('button', { name: 'Add transaction' }).click();
+    // The value came from the form, without anyone touching the field.
+    await expect(shown).toHaveText(day().split('-').reverse().join('/'));
+    await date.fill('2026-11-05');
+    await expect(shown).toHaveText('05/11/2026');
+    await date.press('ArrowUp');
+    await expect(shown).toHaveCount(0);
+    await date.press('ArrowDown');
+    await form.getByLabel('Notes').focus();
+    await expect(shown).toHaveText('05/11/2026');
+    await look('day-first');
+
     // An optional date can be emptied again.
     await page.goto('/goals');
     await page.getByRole('button', { name: 'Add goal' }).click();

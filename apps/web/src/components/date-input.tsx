@@ -1,7 +1,15 @@
 import { addDays, addMonths, firstDay, todayIn } from '@finora/finance';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type KeyboardEvent,
+} from 'react';
 import { formatDate, formatMonth } from '../lib/money';
 import { useAccount } from '../lib/session';
 import { cx, setNativeValue } from '../lib/util';
@@ -238,9 +246,38 @@ function Calendar({
   );
 }
 
+/** Calls back whenever the field gets another value, also from code such as a form library. */
+function onValue(input: HTMLInputElement, changed: () => void) {
+  const before = Object.getOwnPropertyDescriptor(input, 'value');
+  const { get, set } =
+    before ?? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    enumerable: before?.enumerable ?? true,
+    get,
+    set(value: string) {
+      set!.call(this, value);
+      changed();
+    },
+  });
+  input.addEventListener('input', changed);
+  // The fields are only emptied after this event.
+  const emptied = () => setTimeout(changed);
+  const { form } = input;
+  form?.addEventListener('reset', emptied);
+  return () => {
+    if (before) Object.defineProperty(input, 'value', before);
+    else delete (input as Partial<HTMLInputElement>).value;
+    input.removeEventListener('input', changed);
+    form?.removeEventListener('reset', emptied);
+  };
+}
+
 /**
  * A date field whose calendar opens in a sheet of Finora instead of the one of the phone. It stays
  * a real date field underneath, so forms work as before and a keyboard can still type the date.
+ * The browser writes dates in the language of the phone. Finora shows them in the format chosen in
+ * the preferences, except while someone types.
  */
 export function DateInput({
   className,
@@ -250,30 +287,59 @@ export function DateInput({
   /** Offers to empty the field again. */
   clearable?: boolean;
 }) {
+  const { locale } = useAccount().settings;
+  const box = useRef<HTMLDivElement>(null);
+  const value = useSyncExternalStore(
+    useCallback(
+      (changed: () => void) => onValue(box.current!.querySelector('input')!, changed),
+      [],
+    ),
+    () => box.current?.querySelector('input')?.value ?? '',
+  );
+  const [typing, setTyping] = useState(false);
   const [input, setInput] = useState<HTMLInputElement | null>(null);
   const [open, setOpen] = useState(false);
   const show = (element: HTMLInputElement) => {
     element.focus({ preventScroll: true });
+    setTyping(false);
     setInput(element);
     setOpen(true);
   };
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <input
         {...props}
         type="date"
-        className={cx(className, 'date-input')}
+        className={cx(className, 'date-input', !typing && 'date-input-shown')}
         onClick={(event) => {
           // The browser opens its own calendar on this event.
           event.preventDefault();
           show(event.currentTarget);
         }}
+        onBlur={(event) => {
+          setTyping(false);
+          props.onBlur?.(event);
+        }}
         onKeyDown={(event) => {
+          if (/^(\d|Arrow.*|Backspace|Delete)$/.test(event.key)) setTyping(true);
           if (event.key !== ' ' && event.key !== 'F4') return;
           event.preventDefault();
           show(event.currentTarget);
         }}
       />
+      {!typing && (
+        <span
+          aria-hidden
+          className={cx(
+            'pointer-events-none absolute inset-y-0 right-11 left-[1.0625rem] flex items-center whitespace-nowrap tabular-nums',
+            !value && 'text-muted',
+          )}
+        >
+          {value
+            ? formatDate(value, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+            : 'Choose'}
+        </span>
+      )}
       <CalendarDays
         size={18}
         strokeWidth={1.75}
