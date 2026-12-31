@@ -4,11 +4,18 @@
     <color name="canvas">#F5F6F2</color>
     <color name="ink">#101C19</color>
     <color name="accent">#183C32</color>
+    <color name="surface">#FFFFFF</color>
     <color name="on_accent">#FFFFFF</color>
     <color name="line">#E4E8E0</color>
     <color name="muted">#59665F</color>
     <style name="Finora" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:colorAccent">@color/accent</item>
+        <item name="android:alertDialogTheme">@style/FinoraDialog</item>
+    </style>
+    <style name="FinoraDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/ink</item>
     </style>
 </resources>

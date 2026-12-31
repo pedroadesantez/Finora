@@ -1,8 +1,11 @@
 package io.github.pedroadesantez.finora
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
@@ -33,7 +36,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.core.content.edit
 import androidx.core.graphics.toColorInt
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -68,6 +73,13 @@ class MainActivity : ComponentActivity() {
         choosing = null
     }
 
+    private val permission = registerForActivityResult(RequestPermission()) { granted ->
+        // Android asks to explain only after a real no. Someone who just left is asked again.
+        if (granted || Build.VERSION.SDK_INT >= 33 &&
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        ) remindersAnswered()
+    }
+
     private var saving: ByteArray? = null
     private val saver = registerForActivityResult(StartActivityForResult()) { result ->
         val bytes = saving
@@ -99,6 +111,8 @@ class MainActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
         prepare(web)
+        ReminderJob.prepare(this)
+        ReminderJob.plan(this)
         onBackPressedDispatcher.addCallback(this) { goBack() }
 
         await()
@@ -118,7 +132,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun sentIn(intent: Intent) = intent.dataString?.takeIf(links::mayBeSentIn)
+    private fun sentIn(intent: Intent) =
+        if (intent.action == ReminderJob.OPEN) "${BuildConfig.ORIGIN}/notifications"
+        else intent.dataString?.takeIf(links::mayBeSentIn)
+
+    /** Once, and only to someone who is signed in. Later it can be changed in Android's settings. */
+    private fun offerReminders() {
+        if (Build.VERSION.SDK_INT < 33 || ReminderJob.signIn() == null) return
+        val name = Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED) return
+        if (getPreferences(MODE_PRIVATE).getBoolean("offered", false)) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.reminders_title)
+            .setMessage(R.string.reminders_text)
+            .setPositiveButton(R.string.reminders_yes) { _, _ -> permission.launch(name) }
+            .setNegativeButton(R.string.reminders_no) { _, _ -> remindersAnswered() }
+            .show()
+            .listOfButtons().forEach { it.isAllCaps = false }
+    }
+
+    private fun remindersAnswered() = getPreferences(MODE_PRIVATE).edit { putBoolean("offered", true) }
+
+    private fun AlertDialog.listOfButtons() =
+        listOf(getButton(AlertDialog.BUTTON_POSITIVE), getButton(AlertDialog.BUTTON_NEGATIVE))
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -262,7 +298,10 @@ class MainActivity : ComponentActivity() {
             root.removeCallbacks(askAgain)
             when {
                 !waiting -> Unit
-                answer == "true" -> stopWaiting(reached = true)
+                answer == "true" -> {
+                    stopWaiting(reached = true)
+                    offerReminders()
+                }
                 else -> root.postDelayed(askAgain, ASK_AGAIN_AFTER)
             }
         }

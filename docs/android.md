@@ -13,9 +13,16 @@
 | Colors        | The bars of the phone follow the theme chosen in Finora                                                                             |
 | No connection | Its own page with a button to try again                                                                                             |
 | Starting      | Shows its own loading screen until Finora has answered. A server that was asleep gets 90 seconds, and pages of its host stay hidden |
+| Reminders     | Asks the server once a day, at about 8 in the morning, and shows new notifications of Finora on the phone, without amounts          |
 | Privacy       | Nothing goes into Android's backup, and from Android 13 the list of recent apps shows no picture of the contents                    |
 
 The pages talk to it through `apps/web/src/lib/native.ts`. Only pages of the server the app was built for can do so.
+
+## Reminders
+
+`ReminderJob` uses the sign-in of the app and needs no other service. Android decides the exact moment, and may wait until the phone is in use. Without an answer it tries again after 10 minutes and later, but never shows anything between 21:00 and 8:00. The daily check counts as use, so a sign-in on the phone does not end after a week without opening the app. It still ends after 30 days, and the app then says once that reminders have stopped.
+
+To see one now, on a test phone: `adb shell cmd jobscheduler run -f io.github.pedroadesantez.finora.debug 1` (or `2`, they take turns).
 
 ## Try it on a phone
 
@@ -44,4 +51,4 @@ The result has to be signed with your own key before a phone accepts it. Keep th
 
 ## Not built yet
 
-Unlocking with a fingerprint, notifications on the phone, use without a connection, and opening emailed links in the app instead of the browser.
+Unlocking with a fingerprint, notifications the moment something happens, use without a connection, and opening emailed links in the app instead of the browser.

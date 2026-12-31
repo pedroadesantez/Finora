@@ -9,4 +9,17 @@
     <string name="saved">File saved</string>
     <string name="not_saved">The file could not be saved</string>
     <string name="no_app">No app on this phone can open that</string>
+    <string name="reminders">Reminders</string>
+    <string name="reminders_about">Bills that are due, budgets and goals, once a day at about 8 in the morning</string>
+    <string name="reminders_title">Get reminders on this phone?</string>
+    <string name="reminders_text">Finora can tell you at about 8 in the morning when a bill is due or a budget runs out. Amounts are never shown.</string>
+    <string name="reminders_yes">Turn on</string>
+    <string name="reminders_no">Not now</string>
+    <string name="open_reminders">Tap to open your notifications</string>
+    <string name="signed_out">You are signed out of Finora</string>
+    <string name="signed_out_text">Sign in to get your reminders again</string>
+    <plurals name="new_reminders">
+        <item quantity="one">%d new reminder</item>
+        <item quantity="other">%d new reminders</item>
+    </plurals>
 </resources>
